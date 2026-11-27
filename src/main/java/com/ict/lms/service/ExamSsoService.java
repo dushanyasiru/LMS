@@ -15,7 +15,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 
 /**
- * Issues a 60-second, signed "hand-off pass" so a logged-in student can open the Stack Exams
+ * Issues a 2-minute, single-use, signed "hand-off pass" so a logged-in student can open the Stack Exams
  * portal without typing credentials again. The pass is signed with a secret shared only by the
  * two backends (app.sso.secret); it is NOT the LMS login token and can't be used on the LMS.
  */
@@ -24,14 +24,15 @@ public class ExamSsoService {
 
     public static final String ISSUER = "stack-ict-lms";
     public static final String AUDIENCE = "stack-exams";
-    private static final long VALID_MS = 60_000L;
+    private static final long VALID_MS = 120_000L; // single-use, so a little slack for a sleeping server is safe
 
     private final SecretKey key;
     private final String examsUrl;
 
     public ExamSsoService(@Value("${app.sso.secret:}") String secret,
                           @Value("${app.exams.url:https://stack-exams-ten.vercel.app}") String examsUrl) {
-        this.key = secret.length() >= 32 ? Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)) : null;
+        String s = secret == null ? "" : secret.trim(); // a pasted value often carries a trailing space/newline
+        this.key = s.length() >= 32 ? Keys.hmacShaKeyFor(s.getBytes(StandardCharsets.UTF_8)) : null;
         this.examsUrl = examsUrl.replaceAll("/+$", "");
     }
 

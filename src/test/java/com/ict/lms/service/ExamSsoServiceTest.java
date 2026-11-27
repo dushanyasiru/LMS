@@ -34,7 +34,7 @@ class ExamSsoServiceTest {
         assertEquals("kasun@example.com", claims.getSubject());
         assertEquals("Kasun W", claims.get("name"));
         assertEquals(11, claims.get("grade"));
-        assertTrue(claims.getExpiration().getTime() - claims.getIssuedAt().getTime() <= 61_000);
+        assertTrue(claims.getExpiration().getTime() - claims.getIssuedAt().getTime() <= 121_000);
     }
 
     @Test
