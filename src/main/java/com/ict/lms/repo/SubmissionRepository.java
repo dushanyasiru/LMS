@@ -20,6 +20,10 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     // assignment/student are now LAZY associations; these fetch-join variants back the
     // listing/grading endpoints, which read non-id fields (title, full name) off both.
 
+    /** Every submission with student + assignment loaded; used by the ranking / monthly-summary maths. */
+    @Query("select s from Submission s join fetch s.assignment join fetch s.student")
+    List<Submission> findAllFetchAll();
+
     @Query("select s from Submission s join fetch s.assignment join fetch s.student where s.student.id = :studentId")
     List<Submission> findByStudentIdFetchAll(@Param("studentId") Long studentId);
 

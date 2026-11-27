@@ -42,6 +42,13 @@ public class AppUser {
     /** false = account waiting for teacher approval. null (existing rows) counts as enabled. */
     private Boolean enabled;
 
+    /** Parent/guardian mobile (students only), used for the monthly progress summary. */
+    @Column(length = 20)
+    private String parentPhone;
+
+    public String getParentPhone() { return parentPhone; }
+    public void setParentPhone(String parentPhone) { this.parentPhone = parentPhone; }
+
     public boolean isEnabled() { return enabled == null || enabled; }
     public void setEnabled(Boolean enabled) { this.enabled = enabled; }
 

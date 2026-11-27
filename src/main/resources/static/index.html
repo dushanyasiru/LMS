@@ -154,6 +154,8 @@
         setSessionPayment: (id, sessionId, studentId, status, amount, paidOn) => api.request("/api/classes/" + id + "/session-payments", { method: "PUT", body: JSON.stringify({ sessionId, studentId, status, amount, paidOn }) }),
       },
       myFees: () => api.request("/api/my-fees"),
+      progress: { me: () => api.request("/api/progress/me") },
+      parentSummaries: { list: (month) => api.request("/api/parent-summaries?month=" + month) },
     };
 
     // Older builds stored the token in localStorage (persisted across window
@@ -669,6 +671,7 @@
         ["dues", "Dues"],
         ["income", "Income"],
         ["students", "Students"],
+        ["parents", "Parent summaries"],
         ["registrations", "Registrations"],
         ["teachers", "Teachers"],
       ];
@@ -693,6 +696,7 @@
           {tab === "dues" && <DuesPanel />}
           {tab === "income" && <IncomePanel />}
           {tab === "students" && <StudentsPanel prefill={prefill} onPrefillUsed={() => setPrefill(null)} />}
+          {tab === "parents" && <ParentSummariesPanel goStudents={() => setTab("students")} />}
           {tab === "registrations" && <RegistrationsPanel onChange={refreshRegs} />}
           {tab === "teachers" && <TeachersPanel me={user} />}
         </div>
@@ -1271,6 +1275,7 @@
       const [email, setEmail] = useState("");
       const [grade, setGrade] = useState(10);
       const [password, setPassword] = useState("");
+      const [parentPhone, setParentPhone] = useState("");
       const [busy, setBusy] = useState(false);
       const [msg, setMsg] = useState("");
 
@@ -1291,9 +1296,9 @@
       async function create(e) {
         e.preventDefault(); setBusy(true); setMsg("");
         try {
-          await api.students.create({ fullName, email, grade: Number(grade), password });
+          await api.students.create({ fullName, email, grade: Number(grade), password, parentPhone: parentPhone.trim() || null });
           setMsg("✓ Student added: " + email);
-          setFullName(""); setEmail(""); setPassword(""); setGrade(10);
+          setFullName(""); setEmail(""); setPassword(""); setParentPhone(""); setGrade(10);
           load();
         } catch (e) { setMsg("⚠ " + e.message); } finally { setBusy(false); }
       }
@@ -1304,15 +1309,16 @@
 
       // ---- inline edit ----
       const [editId, setEditId] = useState(null);
-      const [ed, setEd] = useState({ fullName: "", email: "", grade: 10, password: "" });
+      const [ed, setEd] = useState({ fullName: "", email: "", grade: 10, password: "", parentPhone: "" });
       const [saving, setSaving] = useState(false);
-      function startEdit(s) { setEditId(s.id); setEd({ fullName: s.name, email: s.email, grade: s.grade || 10, password: "" }); }
+      function startEdit(s) { setEditId(s.id); setEd({ fullName: s.name, email: s.email, grade: s.grade || 10, password: "", parentPhone: s.parentPhone || "" }); }
       async function saveEdit(e) {
         e.preventDefault(); setSaving(true);
         try {
           await api.students.update(editId, {
             fullName: ed.fullName, email: ed.email, grade: Number(ed.grade),
             password: ed.password.trim() === "" ? null : ed.password,   // blank = keep current password
+            parentPhone: ed.parentPhone.trim() || null,
           });
           setEditId(null); setMsg("✓ Student updated"); load();
         } catch (e) { alert(e.message); } finally { setSaving(false); }
@@ -1339,6 +1345,8 @@
                 <select value={ed.grade} onChange={e => setEd({ ...ed, grade: e.target.value })}>
                   {STUDENT_GRADES.map(g => <option key={g} value={g}>Grade {g}</option>)}
                 </select>
+                <label>Parent mobile <span className="muted" style={{ fontWeight: 400 }}>(for the monthly summary on WhatsApp)</span></label>
+                <input value={ed.parentPhone} onChange={e => setEd({ ...ed, parentPhone: e.target.value })} placeholder="07XXXXXXXX" inputMode="tel" />
                 <label>New password <span className="muted" style={{ fontWeight: 400 }}>(leave blank to keep the current one)</span></label>
                 <input value={ed.password} onChange={e => setEd({ ...ed, password: e.target.value })} placeholder="••••••••" />
                 <div className="modal-actions" style={{ justifyContent: "flex-end" }}>
@@ -1357,6 +1365,7 @@
                 {STUDENT_GRADES.map(g => <option key={g} value={g}>Grade {g}</option>)}
               </select>
               <input placeholder="Temporary password" value={password} onChange={e => setPassword(e.target.value)} required />
+              <input placeholder="Parent mobile (optional)" value={parentPhone} onChange={e => setParentPhone(e.target.value)} inputMode="tel" />
               <button className="btn-inline" disabled={busy}>{busy ? "Adding…" : "Add student"}</button>
             </form>
             {msg && <p className="message" style={{ textAlign: "left" }}>{msg}</p>}
@@ -1367,11 +1376,12 @@
               students.length === 0 ? <p className="muted">No students yet.</p> :
               <div className="table-wrap">
                 <table className="table">
-                  <thead><tr><th>Name</th><th>Email</th><th>Grade</th><th></th></tr></thead>
+                  <thead><tr><th>Name</th><th>Email</th><th>Grade</th><th>Parent mobile</th><th></th></tr></thead>
                   <tbody>
                     {students.map(s => (
                       <tr key={s.id}>
                         <td>{s.name}</td><td>{s.email}</td><td>{s.grade}</td>
+                        <td>{s.parentPhone || <span className="muted">—</span>}</td>
                         <td>
                           <button className="link-btn" onClick={() => startEdit(s)}>Edit</button>
                           <button className="link-btn danger" onClick={() => del(s.id)}>Delete</button>
@@ -1983,7 +1993,7 @@
       const [tab, setTab] = useState("notes");
       const [pendingDays, setPendingDays] = useState(0);
       const [showPay, setShowPay] = useState(false);
-      const tabs = [["notes", "Notes"], ["papers", "Papers"], ["assignments", "Assignments"], ["fees", "My Fees"]];
+      const tabs = [["notes", "Notes"], ["papers", "Papers"], ["assignments", "Assignments"], ["progress", "My Progress"], ["fees", "My Fees"]];
 
       // On login, check for pending fee days and pop a reminder.
       useEffect(() => {
@@ -2022,7 +2032,267 @@
           {tab === "notes" && <StudentNotes />}
           {tab === "papers" && <StudentPapers />}
           {tab === "assignments" && <StudentAssignments />}
+          {tab === "progress" && <StudentProgress />}
           {tab === "fees" && <StudentFees />}
+        </div>
+      );
+    }
+
+
+    // ============================================================
+    //  Student: class ranking + week-by-week improvement
+    // ============================================================
+    function TrendChart({ weeks }) {
+      const W = 960, H = 250, L = 38, R = 34, T = 14, B = 30;
+      const iw = W - L - R, ih = H - T - B;
+      const x = i => L + (weeks.length === 1 ? iw / 2 : (i * iw) / (weeks.length - 1));
+      const y = v => T + (1 - v / 100) * ih;
+      // consecutive non-null points form one line; a week with no marks leaves a gap
+      const runs = (key) => {
+        const out = []; let cur = [];
+        weeks.forEach((w, i) => {
+          if (w[key] == null) { if (cur.length) out.push(cur); cur = []; }
+          else cur.push([x(i), y(w[key])]);
+        });
+        if (cur.length) out.push(cur);
+        return out;
+      };
+      const path = pts => pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+      return (
+        <svg viewBox={"0 0 " + W + " " + H} role="img" aria-label="Average marks per week">
+          {[0, 25, 50, 75, 100].map(v => (
+            <g key={v}>
+              <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="tc-grid" />
+              <text x={L - 8} y={y(v) + 4} textAnchor="end" className="tc-label">{v}</text>
+            </g>
+          ))}
+          {runs("cohort").map((r, i) => <path key={"c" + i} d={path(r)} className="tc-class" />)}
+          {runs("mine").map((r, i) => <path key={"m" + i} d={path(r)} className="tc-mine" />)}
+          {weeks.map((w, i) => w.mine != null && (
+            <circle key={"d" + i} cx={x(i)} cy={y(w.mine)} r="5" className="tc-dot"><title>{w.label}: {w.mine}%</title></circle>
+          ))}
+          {weeks.map((w, i) => <text key={"l" + i} x={x(i)} y={H - 8} textAnchor="middle" className="tc-label">{w.label}</text>)}
+        </svg>
+      );
+    }
+
+    function StudentProgress() {
+      const [p, setP] = useState(null);
+      const [err, setErr] = useState("");
+      useEffect(() => { api.progress.me().then(setP).catch(e => setErr(e.message)); }, []);
+      if (err) return <p className="message">⚠ {err}</p>;
+      if (!p) return <p className="muted">Loading…</p>;
+
+      const delta = p.monthAverage != null && p.prevMonthAverage != null
+        ? Math.round((p.monthAverage - p.prevMonthAverage) * 10) / 10 : null;
+      const vsClass = p.average != null && p.cohortAverage != null
+        ? Math.round((p.average - p.cohortAverage) * 10) / 10 : null;
+      const sign = n => (n > 0 ? "+" : "") + n;
+      const medal = r => (r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r);
+      const hasWeeks = p.weeks.some(w => w.mine != null);
+
+      return (
+        <div>
+          <section className="pg-hero">
+            {p.hasData ? (
+              <>
+                <div className="pg-rank">
+                  <span className="pg-eyebrow">Your class rank</span>
+                  <b>#{p.rank}</b>
+                  <span>of {p.rankedCount} {p.rankedCount === 1 ? "student" : "students"} in Grade {p.grade}</span>
+                  <em className="pg-chip">{p.rank === 1 ? "🏆 You're leading the class!" : "Top " + p.topPercent + "%"}</em>
+                </div>
+                <div className="pg-stats">
+                  <div>
+                    <span>My average</span>
+                    <b>{p.average}%</b>
+                    <small>{p.gradedCount} marked {p.gradedCount === 1 ? "assignment" : "assignments"}</small>
+                  </div>
+                  <div>
+                    <span>Class average</span>
+                    <b>{p.cohortAverage}%</b>
+                    <small>{vsClass === 0 ? "Right on the average" : vsClass > 0 ? "You're " + vsClass + " points above" : "You're " + Math.abs(vsClass) + " points below"}</small>
+                  </div>
+                  <div>
+                    <span>This month vs last</span>
+                    <b className={delta == null ? "" : delta >= 0 ? "pg-up" : "pg-down"}>
+                      {delta == null ? "—" : (delta > 0 ? "▲ " : delta < 0 ? "▼ " : "") + sign(delta) + "%"}
+                    </b>
+                    <small>{delta == null ? (p.monthAverage == null ? "No marks yet this month" : "Needs a month of history") : "Month average " + p.monthAverage + "%"}</small>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="pg-empty">
+                <b>🏁 Your ranking starts with your first marked assignment</b>
+                <span>Submit an assignment — once it's marked, you'll see where you stand in Grade {p.grade} and how you improve week by week.</span>
+              </div>
+            )}
+          </section>
+
+          <div className="card">
+            <div className="row-between">
+              <h3 style={{ margin: 0 }}>📈 Week by week</h3>
+              <div className="pg-legend"><i className="lg-mine" /> Me <i className="lg-class" /> Class average</div>
+            </div>
+            {hasWeeks ? <div className="pg-chart"><TrendChart weeks={p.weeks} /></div>
+              : <p className="muted">Your weekly line appears once you have marked assignments. Weeks without marks are left blank.</p>}
+          </div>
+
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>🏅 Class leaderboard</h3>
+            {p.leaderboard.length === 0 ? <p className="muted">No marked assignments in your grade yet.</p> : (
+              <ol className="lb-list">
+                {p.leaderboard.map(r => (
+                  <li key={r.rank + r.name + r.me} className={"lb-row" + (r.me ? " me" : "")}>
+                    <span className="lb-pos">{medal(r.rank)}</span>
+                    <span className="lb-name">{r.me ? "You" : r.name}{r.me && <em className="lb-you">me</em>}</span>
+                    <div className="lb-bar"><div className="lb-fill" style={{ width: Math.min(100, r.average) + "%" }} /></div>
+                    <b className="lb-score">{r.average}%</b>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className="muted" style={{ fontSize: "0.8rem", marginBottom: 0 }}>
+              Ranked by average assignment marks in your grade. Classmates' names are shortened.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================
+    //  Teacher: month-end parent summaries (sent via WhatsApp)
+    // ============================================================
+    const monthStr = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+    const monthLabel = m => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1)
+      .toLocaleString("en", { month: "long", year: "numeric" });
+
+    const shiftMonth = (m, n) => monthStr(new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1));
+    /** Current month and the 35 before it (plus the selected one if it is older), newest first. */
+    const monthOptions = (selected) => {
+      const now = monthStr(new Date());
+      const list = Array.from({ length: 36 }, (_, i) => shiftMonth(now, -i));
+      return list.includes(selected) ? list : [...list, selected].sort().reverse();
+    };
+
+    function ParentSummariesPanel({ goStudents }) {
+      const [month, setMonth] = useState(monthStr(new Date()));
+      const [rows, setRows] = useState([]);
+      const [loading, setLoading] = useState(true);
+      const [err, setErr] = useState("");
+      const [lang, setLang] = useState("en");
+      const [open, setOpen] = useState(null);
+      const [copied, setCopied] = useState(null);
+      const sentKey = "lms_parent_sent_" + month;
+      const [sent, setSent] = useState([]);
+
+      useEffect(() => {
+        try { setSent(JSON.parse(localStorage.getItem(sentKey) || "[]")); } catch (e) { setSent([]); }
+      }, [month]);
+      useEffect(() => {
+        let alive = true;
+        setLoading(true); setErr("");
+        api.parentSummaries.list(month)
+          .then(r => { if (alive) setRows(r); })
+          .catch(e => { if (alive) setErr(e.message); })
+          .finally(() => { if (alive) setLoading(false); });
+        return () => { alive = false; };
+      }, [month]);
+
+      const text = r => (lang === "si" ? r.messageSi : r.messageEn);
+      function markSent(id) {
+        const next = sent.includes(id) ? sent : [...sent, id];
+        setSent(next);
+        try { localStorage.setItem(sentKey, JSON.stringify(next)); } catch (e) { /* tick is a convenience only */ }
+      }
+      function send(r) {
+        if (!r.whatsappNumber) return;
+        window.open("https://wa.me/" + r.whatsappNumber + "?text=" + encodeURIComponent(text(r)), "_blank", "noopener");
+        markSent(r.studentId);
+      }
+      async function copy(r) {
+        try { await navigator.clipboard.writeText(text(r)); setCopied(r.studentId); setTimeout(() => setCopied(null), 1500); }
+        catch (e) { alert("Couldn't copy — open the preview and copy it manually."); }
+      }
+      const reachable = rows.filter(r => r.whatsappNumber);
+      const next = reachable.find(r => !sent.includes(r.studentId));
+      const noPhone = rows.length - reachable.length;
+      const sentCount = rows.filter(r => sent.includes(r.studentId)).length;
+
+      return (
+        <div>
+          <div className="card">
+            <div className="row-between">
+              <div>
+                <h3 style={{ margin: 0 }}>📨 Parent summaries</h3>
+                <p className="muted" style={{ margin: "4px 0 0" }}>A short progress report for each student, ready to send to their parent on WhatsApp.</p>
+              </div>
+              <div className="ps-controls">
+                <div className="ps-month">
+                  <button type="button" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
+                  <select value={month} onChange={e => setMonth(e.target.value)} aria-label="Month">
+                    {monthOptions(month).map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
+                  </select>
+                  <button type="button" aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))} disabled={month >= monthStr(new Date())}>›</button>
+                </div>
+                <div className="ps-lang" role="tablist">
+                  <button className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>English</button>
+                  <button className={lang === "si" ? "on" : ""} onClick={() => setLang("si")}>සිංහල</button>
+                </div>
+              </div>
+            </div>
+            {!loading && rows.length > 0 && (
+              <div className="ps-bar">
+                <span><b>{rows.length}</b> students</span>
+                <span><b>{sentCount}</b> sent</span>
+                {noPhone > 0 && <span className="ps-warn"><b>{noPhone}</b> without a parent number</span>}
+                <button className="btn-inline" disabled={!next} onClick={() => next && send(next)}>
+                  {next ? "Send next → " + next.name : "All sent ✓"}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {err && <p className="message">⚠ {err}</p>}
+          {loading ? <p className="muted">Loading…</p> : rows.length === 0 ? (
+            <div className="card"><p className="muted" style={{ margin: 0 }}>No students yet.</p></div>
+          ) : (
+            <div className="ps-list">
+              {rows.map(r => {
+                const done = sent.includes(r.studentId);
+                const delta = r.average != null && r.prevMonthAverage != null ? Math.round((r.average - r.prevMonthAverage) * 10) / 10 : null;
+                return (
+                  <div key={r.studentId} className={"ps-item" + (done ? " done" : "")}>
+                    <div className="ps-head">
+                      <div className="ps-who">
+                        <b>{r.name}</b>
+                        <span className="muted">Grade {r.grade} · {r.parentPhone ? r.parentPhone : "no parent number"}</span>
+                      </div>
+                      <div className="ps-chips">
+                        <span className="ps-chip">📊 {r.average != null ? r.average + "%" : "no marks"}</span>
+                        {r.rank != null && <span className="ps-chip">🏅 {r.rank}/{r.rankedCount}</span>}
+                        <span className="ps-chip">📝 {r.submitted}{r.assignmentsTotal > 0 ? "/" + r.assignmentsTotal : ""}</span>
+                        {delta != null && <span className={"ps-chip " + (delta >= 0 ? "up" : "down")}>{delta >= 0 ? "▲ +" : "▼ "}{delta}%</span>}
+                        {r.hasFees && <span className={"ps-chip " + (r.unpaidDays ? "down" : "up")}>💰 {r.unpaidDays ? r.unpaidDays + " unpaid" : "paid"}</span>}
+                      </div>
+                      <div className="ps-actions">
+                        {r.whatsappNumber
+                          ? <button className="btn-inline wa" onClick={() => send(r)}>{done ? "✓ Sent · resend" : "Send on WhatsApp"}</button>
+                          : <button className="link-btn" onClick={goStudents}>Add parent number →</button>}
+                        <button className="link-btn" onClick={() => copy(r)}>{copied === r.studentId ? "Copied ✓" : "Copy"}</button>
+                        <button className="link-btn" onClick={() => setOpen(open === r.studentId ? null : r.studentId)}>{open === r.studentId ? "Hide" : "Preview"}</button>
+                      </div>
+                    </div>
+                    {open === r.studentId && <div className="wa-bubble">{text(r)}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <p className="muted" style={{ fontSize: "0.8rem" }}>
+            {monthLabel(month)} · Marks are the assignment marks you entered (as percentages). "Sent" ticks are remembered on this device only.
+          </p>
         </div>
       );
     }

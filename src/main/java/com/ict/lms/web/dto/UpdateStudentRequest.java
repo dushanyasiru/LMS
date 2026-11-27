@@ -10,5 +10,6 @@ public record UpdateStudentRequest(
         @NotBlank String fullName,
         @NotBlank @Email String email,
         @NotNull Integer grade,
-        @Size(min = 4, message = "Password must be at least 4 characters") String password) {
+        @Size(min = 4, message = "Password must be at least 4 characters") String password,
+        @Size(max = 20) String parentPhone) {
 }

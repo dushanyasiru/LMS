@@ -65,10 +65,14 @@ public class StudentController {
         this.encoder = encoder;
     }
 
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
     @GetMapping
     public List<StudentDto> list() {
         return users.findByRole(Role.STUDENT).stream()
-                .map(u -> new StudentDto(u.getId(), u.getFullName(), u.getEmail(), u.getGrade()))
+                .map(u -> new StudentDto(u.getId(), u.getFullName(), u.getEmail(), u.getGrade(), u.getParentPhone()))
                 .toList();
     }
 
@@ -84,8 +88,9 @@ public class StudentController {
         u.setGrade(req.grade());
         u.setRole(Role.STUDENT);
         u.setPasswordHash(encoder.encode(req.password()));
+        u.setParentPhone(blankToNull(req.parentPhone()));
         users.save(u);
-        return new StudentDto(u.getId(), u.getFullName(), u.getEmail(), u.getGrade());
+        return new StudentDto(u.getId(), u.getFullName(), u.getEmail(), u.getGrade(), u.getParentPhone());
     }
 
     /** Edit a student's name, email, grade and (optionally) reset their password. */
@@ -103,11 +108,12 @@ public class StudentController {
         u.setFullName(req.fullName().trim());
         u.setEmail(email);
         u.setGrade(req.grade());
+        u.setParentPhone(blankToNull(req.parentPhone()));
         if (req.password() != null && !req.password().isBlank()) {
             u.setPasswordHash(encoder.encode(req.password()));
         }
         users.save(u);
-        return new StudentDto(u.getId(), u.getFullName(), u.getEmail(), u.getGrade());
+        return new StudentDto(u.getId(), u.getFullName(), u.getEmail(), u.getGrade(), u.getParentPhone());
     }
 
     /**

@@ -9,6 +9,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * Then open: http://localhost:8080
  */
 @SpringBootApplication
+@org.springframework.scheduling.annotation.EnableScheduling
 public class LmsApplication {
 
     public static void main(String[] args) {

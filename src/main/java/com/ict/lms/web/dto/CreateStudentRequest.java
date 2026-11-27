@@ -9,5 +9,6 @@ public record CreateStudentRequest(
         @NotBlank String fullName,
         @NotBlank @Email String email,
         @NotNull Integer grade,
-        @NotBlank @Size(min = 4, message = "Password must be at least 4 characters") String password) {
+        @NotBlank @Size(min = 4, message = "Password must be at least 4 characters") String password,
+        @Size(max = 20) String parentPhone) {
 }
