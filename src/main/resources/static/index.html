@@ -532,6 +532,18 @@
       const [theme, setTheme] = useState(() => localStorage.getItem("lms_theme") || "light");
       useEffect(() => { localStorage.setItem("lms_theme", theme); }, [theme]);
       const roleClass = user.role === "TEACHER" ? "role-teacher" : "role-student";
+      // Students go straight into Stack Exams already signed in (single sign-on); teachers keep the plain link.
+      async function openExams(e) {
+        if (user.role !== "STUDENT") return;
+        e.preventDefault();
+        const w = window.open("", "_blank");      // open now so the pop-up isn't blocked
+        try {
+          const r = await api.request("/api/exam-link", { method: "POST" });
+          if (w) w.location.href = r.url; else window.location.href = r.url;
+        } catch (err) {
+          if (w) w.location.href = EXAMS_URL;     // fall back to the normal login page
+        }
+      }
       return (
         <div className={"dash " + roleClass} data-theme={theme}>
           <div className="dash-bg" aria-hidden="true">
@@ -546,8 +558,8 @@
             <div className="topbar-right">
               <span className="who">{user.name} · {user.role}{user.grade ? " · Grade " + user.grade : ""}</span>
               {user.role === "TEACHER" && <NotificationBell />}
-              <a className="exams-btn" href={EXAMS_URL} target="_blank" rel="noopener noreferrer"
-                title="Open Stack Exams — a separate site with its own login">
+              <a className="exams-btn" href={EXAMS_URL} target="_blank" rel="noopener noreferrer" onClick={openExams}
+                title={user.role === "STUDENT" ? "Open Stack Exams — you'll be signed in automatically" : "Open Stack Exams — a separate site with its own login"}>
                 🎯 Exams
               </a>
               <button className="icon-btn" title="Switch light / dark theme"
