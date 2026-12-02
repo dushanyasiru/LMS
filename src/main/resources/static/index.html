@@ -17,6 +17,7 @@
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
+  <script src="/js/kungfu.js"></script>
   <script type="text/babel">
     const { useState, useEffect, useRef } = React;
     const APP_NAME = "Stack ICT Academy";
@@ -154,6 +155,10 @@
         setSessionPayment: (id, sessionId, studentId, status, amount, paidOn) => api.request("/api/classes/" + id + "/session-payments", { method: "PUT", body: JSON.stringify({ sessionId, studentId, status, amount, paidOn }) }),
       },
       myFees: () => api.request("/api/my-fees"),
+      game: {
+        question: (tier, exclude) => api.request("/api/game/question?tier=" + tier + "&exclude=" + exclude.join(",")),
+        answer: (questionId, choice) => api.request("/api/game/answer", { method: "POST", body: JSON.stringify({ questionId, choice }) }),
+      },
       progress: { me: () => api.request("/api/progress/me") },
       parentSummaries: { list: (month) => api.request("/api/parent-summaries?month=" + month) },
     };
@@ -2001,11 +2006,149 @@
     // ============================================================
     //  Student dashboard
     // ============================================================
+
+    /** Student: Kung Fu mini-game. 20 fights; after each win an MCQ must be answered correctly to unlock the next level. */
+    function KungFuGame() {
+      const canvasRef = useRef(null);
+      const engine = useRef(null);
+      const [phase, setPhase] = useState("menu");     // menu | playing | question | lost | victory
+      const [level, setLevel] = useState(1);
+      const [q, setQ] = useState(null);
+      const [used, setUsed] = useState([]);
+      const [msg, setMsg] = useState("");
+      const [busy, setBusy] = useState(false);
+      const levelRef = useRef(1);
+
+      useEffect(() => {
+        if (!window.KungFu) return;
+        engine.current = window.KungFu.create(canvasRef.current, {
+          onWin: (n) => loadQuestion(n, []),
+          onLose: () => setPhase("lost"),
+        });
+        return () => { engine.current && engine.current.stop(); };
+      }, []);
+
+      async function loadQuestion(n, usedIds) {
+        try {
+          const tier = Math.min(4, Math.ceil(n / 5));
+          const next = await api.game.question(tier, usedIds);
+          setQ(next); setUsed(usedIds.concat(next.id)); setPhase("question");
+        } catch (e) { alert(e.message); setPhase("menu"); }
+      }
+      function fight(n) {
+        levelRef.current = n; setLevel(n); setMsg(""); setQ(null); setPhase("playing");
+        engine.current.startLevel(n);
+      }
+      async function choose(i) {
+        if (busy) return;
+        setBusy(true);
+        try {
+          const r = await api.game.answer(q.id, i);
+          if (r.correct) {
+            const n = levelRef.current;
+            if (n >= 20) { setPhase("victory"); engine.current.celebrate(); }
+            else fight(n + 1);
+          } else {
+            setMsg("Not quite — try this one!");
+            await loadQuestion(levelRef.current, used);
+          }
+        } catch (e) { alert(e.message); }
+        finally { setBusy(false); }
+      }
+      const press = (k, down) => (e) => { e.preventDefault(); engine.current && engine.current.press(k, down); };
+      const btn = (k, label, cls) => (
+        <button type="button" className={"kf-btn " + (cls || "")} onPointerDown={press(k, true)} onPointerUp={press(k, false)}
+          onPointerLeave={press(k, false)} onPointerCancel={press(k, false)} onContextMenu={e => e.preventDefault()}>{label}</button>
+      );
+      const tier = ["Easy", "Medium", "Hard", "Expert"][Math.min(3, Math.ceil(level / 5) - 1)];
+
+      return (
+        <div className="card kf-card">
+          <div className="kf-head">
+            <h3 style={{ margin: 0 }}>🥋 Kung Fu Challenge</h3>
+            <span className="muted">Win the fight, then answer the question to unlock the next of 20 levels</span>
+          </div>
+          <div className="kf-layout">
+          <div className="kf-stage">
+            <canvas ref={canvasRef} className="kf-canvas" />
+            {phase === "menu" && (
+              <div className="kf-overlay">
+                <div className="kf-panel">
+                  <div className="kf-big">🥋</div>
+                  <h2 style={{ margin: "0 0 6px" }}>Kung Fu Challenge</h2>
+                  <p className="muted" style={{ margin: "0 0 12px" }}>20 levels · beat the fighter · answer the ICT question to move on</p>
+                  <p className="kf-keys"><b>← →</b> move &nbsp; <b>↑ / Space</b> jump &nbsp; <b>J</b> punch &nbsp; <b>K</b> kick &nbsp; <b>L</b> block</p>
+                  <button className="btn-inline kf-go" onClick={() => fight(1)} disabled={!window.KungFu}>Start Level 1</button>
+                </div>
+              </div>
+            )}
+            {phase === "lost" && (
+              <div className="kf-overlay">
+                <div className="kf-panel">
+                  <div className="kf-big">💥</div>
+                  <h2 style={{ margin: "0 0 6px" }}>You were defeated</h2>
+                  <p className="muted">Tip: jump over attacks, block with L, and hit when the enemy's swing ends.</p>
+                  <button className="btn-inline kf-go" onClick={() => fight(level)}>Try Level {level} again</button>
+                </div>
+              </div>
+            )}
+            {phase === "victory" && (
+              <div className="kf-overlay">
+                <div className="kf-panel">
+                  <div className="kf-big">🏆</div>
+                  <h2 style={{ margin: "0 0 6px" }}>Grand Master!</h2>
+                  <p className="muted">You cleared all 20 levels and answered every question. Amazing!</p>
+                  <button className="btn-inline kf-go" onClick={() => fight(1)}>Play again</button>
+                </div>
+              </div>
+            )}
+            {phase === "question" && q && (
+              <div className="kf-overlay">
+                <div className="kf-panel kf-q">
+                  <div className="kf-badge">Level {level} cleared! 🎉 · {tier}</div>
+                  <h3 style={{ margin: "8px 0 12px" }}>Answer correctly to unlock Level {level + 1}</h3>
+                  {msg && <div className="kf-wrong">{msg}</div>}
+                  <p className="kf-qtext">{q.question}</p>
+                  <div className="kf-options">
+                    {q.options.map((o, i) => (
+                      <button key={i} className={"kf-opt kf-opt" + i} disabled={busy} onClick={() => choose(i)}>
+                        <b>{"ABCD"[i]}</b> {o}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+          <aside className="kf-help">
+            <h4>🎮 Controls</h4>
+            <ul>
+              <li><span className="kf-keys2"><kbd>←</kbd><kbd>→</kbd></span> Move</li>
+              <li><span className="kf-keys2"><kbd>↑</kbd> / <kbd>Space</kbd></span> Jump (dodges hits)</li>
+              <li><span className="kf-keys2"><kbd>J</kbd></span> Punch (fast)</li>
+              <li><span className="kf-keys2"><kbd>K</kbd></span> Kick (strong)</li>
+              <li><span className="kf-keys2"><kbd>L</kbd></span> Block (takes less damage)</li>
+            </ul>
+            <h4>💡 Tips</h4>
+            <ul className="kf-tips">
+              <li>A yellow <b>!</b> means the enemy is about to strike.</li>
+              <li>Win the fight, then answer the question to unlock the next level.</li>
+            </ul>
+          </aside>
+          </div>
+          <div className="kf-touch">
+            <div className="kf-pad">{btn("left", "◀")}{btn("right", "▶")}{btn("jump", "⤒", "kf-jump")}</div>
+            <div className="kf-pad">{btn("block", "🛡", "kf-block")}{btn("punch", "👊", "kf-punch")}{btn("kick", "🦵", "kf-kick")}</div>
+          </div>
+        </div>
+      );
+    }
+
     function StudentHome({ user }) {
       const [tab, setTab] = useState("notes");
       const [pendingDays, setPendingDays] = useState(0);
       const [showPay, setShowPay] = useState(false);
-      const tabs = [["notes", "Notes"], ["papers", "Papers"], ["assignments", "Assignments"], ["progress", "My Progress"], ["fees", "My Fees"]];
+      const tabs = [["notes", "Notes"], ["papers", "Papers"], ["assignments", "Assignments"], ["progress", "My Progress"], ["fees", "My Fees"], ["kungfu", "Kung Fu 🥋"]];
 
       // On login, check for pending fee days and pop a reminder.
       useEffect(() => {
@@ -2046,6 +2189,7 @@
           {tab === "assignments" && <StudentAssignments />}
           {tab === "progress" && <StudentProgress />}
           {tab === "fees" && <StudentFees />}
+          {tab === "kungfu" && <KungFuGame />}
         </div>
       );
     }

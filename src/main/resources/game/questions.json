@@ -1,0 +1,626 @@
+[
+ {
+  "id": 1,
+  "grade": 10,
+  "tier": 1,
+  "q": "Which of these is an INPUT device?",
+  "options": [
+   "Monitor",
+   "Printer",
+   "Keyboard",
+   "Speaker"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 2,
+  "grade": 10,
+  "tier": 1,
+  "q": "What does CPU stand for?",
+  "options": [
+   "Central Processing Unit",
+   "Computer Personal Unit",
+   "Central Program Utility",
+   "Control Processing Unit"
+  ],
+  "answer": 0
+ },
+ {
+  "id": 3,
+  "grade": 10,
+  "tier": 1,
+  "q": "How many bits are there in 1 byte?",
+  "options": [
+   "4",
+   "8",
+   "16",
+   "2"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 4,
+  "grade": 10,
+  "tier": 1,
+  "q": "Which of these is an operating system?",
+  "options": [
+   "Microsoft Word",
+   "Google Chrome",
+   "Windows",
+   "Paint"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 5,
+  "grade": 10,
+  "tier": 1,
+  "q": "Which of these is an OUTPUT device?",
+  "options": [
+   "Mouse",
+   "Scanner",
+   "Printer",
+   "Microphone"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 6,
+  "grade": 10,
+  "tier": 1,
+  "q": "Which of these stores data permanently?",
+  "options": [
+   "RAM",
+   "Hard disk",
+   "Cache",
+   "Register"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 7,
+  "grade": 10,
+  "tier": 2,
+  "q": "What is the binary number for decimal 5?",
+  "options": [
+   "110",
+   "101",
+   "011",
+   "111"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 8,
+  "grade": 10,
+  "tier": 2,
+  "q": "Which memory loses its data when the power is switched off?",
+  "options": [
+   "ROM",
+   "Hard disk",
+   "RAM",
+   "Flash drive"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 9,
+  "grade": 10,
+  "tier": 2,
+  "q": "Which software is used to browse websites?",
+  "options": [
+   "Web browser",
+   "Spreadsheet",
+   "Compiler",
+   "Antivirus"
+  ],
+  "answer": 0
+ },
+ {
+  "id": 10,
+  "grade": 10,
+  "tier": 2,
+  "q": "What does URL stand for?",
+  "options": [
+   "Universal Radio Link",
+   "Uniform Resource Locator",
+   "United Resource List",
+   "Unique Reference Label"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 11,
+  "grade": 10,
+  "tier": 2,
+  "q": "Which of these is a spreadsheet program?",
+  "options": [
+   "Microsoft Excel",
+   "Microsoft Word",
+   "Windows Media Player",
+   "Notepad"
+  ],
+  "answer": 0
+ },
+ {
+  "id": 12,
+  "grade": 10,
+  "tier": 2,
+  "q": "Which network topology connects every computer to a central switch?",
+  "options": [
+   "Bus",
+   "Ring",
+   "Star",
+   "Mesh"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 13,
+  "grade": 10,
+  "tier": 3,
+  "q": "What is decimal 13 in binary?",
+  "options": [
+   "1011",
+   "1101",
+   "1110",
+   "1001"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 14,
+  "grade": 10,
+  "tier": 3,
+  "q": "Which logic gate gives output 1 only when BOTH inputs are 1?",
+  "options": [
+   "OR",
+   "AND",
+   "NOT",
+   "XOR"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 15,
+  "grade": 10,
+  "tier": 3,
+  "q": "Which spreadsheet function adds up a range of cells?",
+  "options": [
+   "COUNT",
+   "AVERAGE",
+   "SUM",
+   "MAX"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 16,
+  "grade": 10,
+  "tier": 3,
+  "q": "Which protocol is used to SEND email?",
+  "options": [
+   "SMTP",
+   "HTTP",
+   "FTP",
+   "DNS"
+  ],
+  "answer": 0
+ },
+ {
+  "id": 17,
+  "grade": 10,
+  "tier": 3,
+  "q": "What is the main purpose of a primary key in a database table?",
+  "options": [
+   "To sort the table",
+   "To uniquely identify each record",
+   "To store pictures",
+   "To delete records"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 18,
+  "grade": 10,
+  "tier": 3,
+  "q": "What is the hexadecimal digit F in decimal?",
+  "options": [
+   "10",
+   "14",
+   "15",
+   "16"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 19,
+  "grade": 10,
+  "tier": 4,
+  "q": "What is binary 1011 in decimal?",
+  "options": [
+   "9",
+   "10",
+   "11",
+   "13"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 20,
+  "grade": 10,
+  "tier": 4,
+  "q": "Which logic gate gives the OPPOSITE output of an AND gate?",
+  "options": [
+   "NOR",
+   "NAND",
+   "XNOR",
+   "OR"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 21,
+  "grade": 10,
+  "tier": 4,
+  "q": "Which of these is NOT a valid IPv4 address?",
+  "options": [
+   "192.168.0.1",
+   "10.0.0.5",
+   "300.12.5.1",
+   "172.16.4.9"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 22,
+  "grade": 10,
+  "tier": 4,
+  "q": "Which unit of storage is the LARGEST?",
+  "options": [
+   "Kilobyte",
+   "Megabyte",
+   "Gigabyte",
+   "Terabyte"
+  ],
+  "answer": 3
+ },
+ {
+  "id": 23,
+  "grade": 10,
+  "tier": 4,
+  "q": "What is the binary sum 101 + 011?",
+  "options": [
+   "1000",
+   "1010",
+   "110",
+   "1001"
+  ],
+  "answer": 0
+ },
+ {
+  "id": 24,
+  "grade": 10,
+  "tier": 4,
+  "q": "Which of these is a malicious program that copies itself and spreads?",
+  "options": [
+   "Compiler",
+   "Virus",
+   "Browser",
+   "Driver"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 25,
+  "grade": 11,
+  "tier": 1,
+  "q": "Which symbol ends most statements in Pascal?",
+  "options": [
+   "Colon (:)",
+   "Semicolon (;)",
+   "Comma (,)",
+   "Full stop (.)"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 26,
+  "grade": 11,
+  "tier": 1,
+  "q": "Which Pascal statement prints output and moves to a new line?",
+  "options": [
+   "readln",
+   "write",
+   "writeln",
+   "print"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 27,
+  "grade": 11,
+  "tier": 1,
+  "q": "Which Pascal statement reads a value typed on the keyboard?",
+  "options": [
+   "writeln",
+   "readln",
+   "begin",
+   "var"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 28,
+  "grade": 11,
+  "tier": 1,
+  "q": "Which Pascal keyword starts the variable declaration section?",
+  "options": [
+   "var",
+   "const",
+   "type",
+   "uses"
+  ],
+  "answer": 0
+ },
+ {
+  "id": 29,
+  "grade": 11,
+  "tier": 1,
+  "q": "Which Pascal data type stores whole numbers?",
+  "options": [
+   "real",
+   "string",
+   "integer",
+   "boolean"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 30,
+  "grade": 11,
+  "tier": 1,
+  "q": "A step-by-step set of instructions to solve a problem is called a(n)...",
+  "options": [
+   "Algorithm",
+   "Database",
+   "Network",
+   "Protocol"
+  ],
+  "answer": 0
+ },
+ {
+  "id": 31,
+  "grade": 11,
+  "tier": 2,
+  "q": "What is the BCD code for decimal 7?",
+  "options": [
+   "0111",
+   "1110",
+   "0101",
+   "1000"
+  ],
+  "answer": 0
+ },
+ {
+  "id": 32,
+  "grade": 11,
+  "tier": 2,
+  "q": "How does a Pascal program end?",
+  "options": [
+   "end;",
+   "end.",
+   "stop",
+   "exit"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 33,
+  "grade": 11,
+  "tier": 2,
+  "q": "Which Pascal data type stores numbers with decimal places?",
+  "options": [
+   "integer",
+   "char",
+   "real",
+   "boolean"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 34,
+  "grade": 11,
+  "tier": 2,
+  "q": "In a flowchart, which shape represents a decision?",
+  "options": [
+   "Rectangle",
+   "Oval",
+   "Diamond",
+   "Parallelogram"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 35,
+  "grade": 11,
+  "tier": 2,
+  "q": "Which is the Pascal assignment operator?",
+  "options": [
+   "=",
+   ":=",
+   "==",
+   "->"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 36,
+  "grade": 11,
+  "tier": 2,
+  "q": "What does BCD stand for?",
+  "options": [
+   "Binary Coded Decimal",
+   "Basic Computer Data",
+   "Binary Count Digit",
+   "Byte Coded Decimal"
+  ],
+  "answer": 0
+ },
+ {
+  "id": 37,
+  "grade": 11,
+  "tier": 3,
+  "q": "What is the BCD code for decimal 25?",
+  "options": [
+   "0010 0101",
+   "0001 1001",
+   "0011 0101",
+   "0010 0110"
+  ],
+  "answer": 0
+ },
+ {
+  "id": 38,
+  "grade": 11,
+  "tier": 3,
+  "q": "In Pascal, what is the value of 7 mod 3?",
+  "options": [
+   "2",
+   "1",
+   "3",
+   "0"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 39,
+  "grade": 11,
+  "tier": 3,
+  "q": "In Pascal, what is the value of 7 div 2?",
+  "options": [
+   "3.5",
+   "4",
+   "3",
+   "2"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 40,
+  "grade": 11,
+  "tier": 3,
+  "q": "Which Pascal loop always runs its body at least once and tests the condition at the end?",
+  "options": [
+   "for",
+   "while..do",
+   "repeat..until",
+   "if..then"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 41,
+  "grade": 11,
+  "tier": 3,
+  "q": "The ASCII code is used to represent...",
+  "options": [
+   "Colours",
+   "Characters as numbers",
+   "Pictures",
+   "Sound"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 42,
+  "grade": 11,
+  "tier": 3,
+  "q": "How many lines does this print?  for i := 1 to 3 do writeln(i);",
+  "options": [
+   "1",
+   "2",
+   "3",
+   "4"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 43,
+  "grade": 11,
+  "tier": 4,
+  "q": "What is decimal 37 in binary?",
+  "options": [
+   "100011",
+   "100101",
+   "101001",
+   "110001"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 44,
+  "grade": 11,
+  "tier": 4,
+  "q": "In Pascal: s := 0; for i := 1 to 4 do s := s + i;  What is s?",
+  "options": [
+   "4",
+   "6",
+   "10",
+   "24"
+  ],
+  "answer": 2
+ },
+ {
+  "id": 45,
+  "grade": 11,
+  "tier": 4,
+  "q": "What decimal number does the BCD code 1001 0011 represent?",
+  "options": [
+   "83",
+   "93",
+   "147",
+   "19"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 46,
+  "grade": 11,
+  "tier": 4,
+  "q": "In a database, a field that links to the primary key of another table is a...",
+  "options": [
+   "Foreign key",
+   "Secondary index",
+   "Record",
+   "Report"
+  ],
+  "answer": 0
+ },
+ {
+  "id": 47,
+  "grade": 11,
+  "tier": 4,
+  "q": "Which Pascal loop may not run its body even once?",
+  "options": [
+   "repeat..until",
+   "while..do",
+   "Neither",
+   "Both always run once"
+  ],
+  "answer": 1
+ },
+ {
+  "id": 48,
+  "grade": 11,
+  "tier": 4,
+  "q": "What is hexadecimal 1A in decimal?",
+  "options": [
+   "16",
+   "24",
+   "26",
+   "28"
+  ],
+  "answer": 2
+ }
+]
