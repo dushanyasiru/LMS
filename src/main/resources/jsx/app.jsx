@@ -2170,7 +2170,8 @@
       );
     }
 
-    /** Student: AI study helper chat (history lives only in the open page). */
+    /** Student: AI study helper chat. Nothing is saved: the chat exists only in this open tab,
+     *  is wiped when you leave the tab / log out / press New chat, and auto-clears after 10 idle minutes. */
     function AiHelper() {
       const [msgs, setMsgs] = useState([]);
       const [text, setText] = useState("");
@@ -2179,12 +2180,21 @@
       const [err, setErr] = useState("");
       const [talking, setTalking] = useState(false);
       const chatRef = useRef(null);
+      const idleRef = useRef(null);
+      const IDLE_MS = 10 * 60 * 1000;
+      const tips = ["What is the difference between RAM and ROM?", "Explain binary to decimal", "What is a database?", "ෆයර්වෝල් එකක් කියන්නේ මොකක්ද?"];
       useEffect(() => { api.ai.status().then(setInfo).catch(() => setInfo({ enabled: false, remaining: 0 })); }, []);
       useEffect(() => { if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight; }, [msgs, busy]);
+      // auto-delete the conversation after a quiet period (and always on unmount)
+      useEffect(() => {
+        clearTimeout(idleRef.current);
+        if (msgs.length) idleRef.current = setTimeout(() => { setMsgs([]); setErr(""); }, IDLE_MS);
+        return () => clearTimeout(idleRef.current);
+      }, [msgs]);
+      function newChat() { setMsgs([]); setText(""); setErr(""); }
 
-      async function send(e) {
-        e.preventDefault();
-        const q = text.trim();
+      async function ask(q) {
+        q = q.trim();
         if (!q || busy) return;
         const next = msgs.concat({ role: "user", content: q });
         setMsgs(next); setText(""); setErr(""); setBusy(true);
@@ -2196,27 +2206,41 @@
         } catch (ex) { setErr(ex.message); }
         finally { setBusy(false); }
       }
+      function onKey(e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(text); } }
       const off = info && !info.enabled;
+      const left = info && info.enabled ? info.remaining : null;
       return (
-        <div className="card ai-card">
-          <div className="kf-head">
-            <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: 10 }}><Mascot size={46} state={busy ? "think" : talking ? "talk" : "idle"} /> Ask the ICT Helper</h3>
-            <span className="muted">{info && info.enabled ? info.remaining + " questions left today" : ""}</span>
+        <div className="aic">
+          <div className="aic-head">
+            <Mascot size={44} state={busy ? "think" : talking ? "talk" : "idle"} />
+            <div className="aic-title"><b>ICT Study Buddy</b><span><i className={"aic-dot" + (off ? " off" : "")} />{off ? "Not set up" : busy ? "Thinking…" : "Online"}</span></div>
+            {left !== null && <span className="aic-left" title="Questions left today">{left} left today</span>}
+            <button type="button" className="aic-new" onClick={newChat} disabled={!msgs.length} title="Delete this chat">🗑 New chat</button>
           </div>
-          <div className="ai-chat" ref={chatRef}>
+          <div className="aic-body" ref={chatRef}>
             {msgs.length === 0 && !off && (
-              <p className="muted ai-hint"><Mascot size={96} state="idle" /><br />Hi! I'm your study buddy. Ask anything about your O/L ICT lessons, e.g. “What is the difference between RAM and ROM?” or “Explain binary to decimal”. You can ask in Sinhala too.</p>
+              <div className="aic-welcome">
+                <Mascot size={92} state="idle" />
+                <h3>Hi! How can I help you study?</h3>
+                <p>Ask about your O/L ICT lessons — in English or Sinhala.</p>
+                <div className="aic-chips">{tips.map(t => <button key={t} type="button" className="aic-chip" onClick={() => ask(t)}>{t}</button>)}</div>
+              </div>
             )}
-            {off && <p className="muted ai-hint">The AI helper is not set up yet. Please ask your teacher.</p>}
-            {msgs.map((m, i) => <div key={i} className={"ai-msg ai-" + m.role}>{m.content}</div>)}
-            {busy && <div className="ai-msg ai-assistant ai-typing">Thinking…</div>}
+            {off && <div className="aic-welcome"><p>The AI helper is not set up yet. Please ask your teacher.</p></div>}
+            {msgs.map((m, i) => (
+              <div key={i} className={"aic-row aic-" + m.role}>
+                {m.role === "assistant" && <span className="aic-av">🤖</span>}
+                <div className="aic-bubble">{m.content}</div>
+              </div>
+            ))}
+            {busy && <div className="aic-row aic-assistant"><span className="aic-av">🤖</span><div className="aic-bubble aic-typing"><i /><i /><i /></div></div>}
           </div>
-          {err && <div className="kf-wrong">{err}</div>}
-          <form className="ai-form" onSubmit={send}>
-            <input value={text} maxLength={500} onChange={e => setText(e.target.value)} placeholder="Type your question…" disabled={off} />
-            <button className="btn-inline" disabled={busy || off || !text.trim()}>Ask</button>
+          {err && <div className="aic-err">{err}</div>}
+          <form className="aic-form" onSubmit={e => { e.preventDefault(); ask(text); }}>
+            <textarea rows={1} value={text} maxLength={500} onChange={e => setText(e.target.value)} onKeyDown={onKey} placeholder="Type your question… (Enter to send)" disabled={off} />
+            <button className="aic-send" disabled={busy || off || !text.trim()} aria-label="Send">➤</button>
           </form>
-          <p className="muted ai-note">AI can make mistakes — check important answers with your teacher. Don't type personal details.</p>
+          <p className="aic-note">🔒 Chats are never saved — they're deleted when you leave this tab or after 10 idle minutes. AI can make mistakes; check with your teacher.</p>
         </div>
       );
     }

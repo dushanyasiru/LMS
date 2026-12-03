@@ -3515,6 +3515,9 @@ function AiHelper() {
   const [err, setErr] = useState("");
   const [talking, setTalking] = useState(false);
   const chatRef = useRef(null);
+  const idleRef = useRef(null);
+  const IDLE_MS = 10 * 60 * 1000;
+  const tips = ["What is the difference between RAM and ROM?", "Explain binary to decimal", "What is a database?", "ෆයර්වෝල් එකක් කියන්නේ මොකක්ද?"];
   useEffect(() => {
     api.ai.status().then(setInfo).catch(() => setInfo({
       enabled: false,
@@ -3524,9 +3527,21 @@ function AiHelper() {
   useEffect(() => {
     if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
   }, [msgs, busy]);
-  async function send(e) {
-    e.preventDefault();
-    const q = text.trim();
+  useEffect(() => {
+    clearTimeout(idleRef.current);
+    if (msgs.length) idleRef.current = setTimeout(() => {
+      setMsgs([]);
+      setErr("");
+    }, IDLE_MS);
+    return () => clearTimeout(idleRef.current);
+  }, [msgs]);
+  function newChat() {
+    setMsgs([]);
+    setText("");
+    setErr("");
+  }
+  async function ask(q) {
+    q = q.trim();
     if (!q || busy) return;
     const next = msgs.concat({
       role: "user",
@@ -3553,55 +3568,87 @@ function AiHelper() {
       setBusy(false);
     }
   }
-  const off = info && !info.enabled;
-  return React.createElement("div", {
-    className: "card ai-card"
-  }, React.createElement("div", {
-    className: "kf-head"
-  }, React.createElement("h3", {
-    style: {
-      margin: 0,
-      display: "flex",
-      alignItems: "center",
-      gap: 10
+  function onKey(e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      ask(text);
     }
+  }
+  const off = info && !info.enabled;
+  const left = info && info.enabled ? info.remaining : null;
+  return React.createElement("div", {
+    className: "aic"
+  }, React.createElement("div", {
+    className: "aic-head"
   }, React.createElement(Mascot, {
-    size: 46,
+    size: 44,
     state: busy ? "think" : talking ? "talk" : "idle"
-  }), " Ask the ICT Helper"), React.createElement("span", {
-    className: "muted"
-  }, info && info.enabled ? info.remaining + " questions left today" : "")), React.createElement("div", {
-    className: "ai-chat",
+  }), React.createElement("div", {
+    className: "aic-title"
+  }, React.createElement("b", null, "ICT Study Buddy"), React.createElement("span", null, React.createElement("i", {
+    className: "aic-dot" + (off ? " off" : "")
+  }), off ? "Not set up" : busy ? "Thinking…" : "Online")), left !== null && React.createElement("span", {
+    className: "aic-left",
+    title: "Questions left today"
+  }, left, " left today"), React.createElement("button", {
+    type: "button",
+    className: "aic-new",
+    onClick: newChat,
+    disabled: !msgs.length,
+    title: "Delete this chat"
+  }, "🗑 New chat")), React.createElement("div", {
+    className: "aic-body",
     ref: chatRef
-  }, msgs.length === 0 && !off && React.createElement("p", {
-    className: "muted ai-hint"
+  }, msgs.length === 0 && !off && React.createElement("div", {
+    className: "aic-welcome"
   }, React.createElement(Mascot, {
-    size: 96,
+    size: 92,
     state: "idle"
-  }), React.createElement("br", null), "Hi! I'm your study buddy. Ask anything about your O/L ICT lessons, e.g. “What is the difference between RAM and ROM?” or “Explain binary to decimal”. You can ask in Sinhala too."), off && React.createElement("p", {
-    className: "muted ai-hint"
-  }, "The AI helper is not set up yet. Please ask your teacher."), msgs.map((m, i) => React.createElement("div", {
+  }), React.createElement("h3", null, "Hi! How can I help you study?"), React.createElement("p", null, "Ask about your O/L ICT lessons — in English or Sinhala."), React.createElement("div", {
+    className: "aic-chips"
+  }, tips.map(t => React.createElement("button", {
+    key: t,
+    type: "button",
+    className: "aic-chip",
+    onClick: () => ask(t)
+  }, t)))), off && React.createElement("div", {
+    className: "aic-welcome"
+  }, React.createElement("p", null, "The AI helper is not set up yet. Please ask your teacher.")), msgs.map((m, i) => React.createElement("div", {
     key: i,
-    className: "ai-msg ai-" + m.role
-  }, m.content)), busy && React.createElement("div", {
-    className: "ai-msg ai-assistant ai-typing"
-  }, "Thinking…")), err && React.createElement("div", {
-    className: "kf-wrong"
+    className: "aic-row aic-" + m.role
+  }, m.role === "assistant" && React.createElement("span", {
+    className: "aic-av"
+  }, "🤖"), React.createElement("div", {
+    className: "aic-bubble"
+  }, m.content))), busy && React.createElement("div", {
+    className: "aic-row aic-assistant"
+  }, React.createElement("span", {
+    className: "aic-av"
+  }, "🤖"), React.createElement("div", {
+    className: "aic-bubble aic-typing"
+  }, React.createElement("i", null), React.createElement("i", null), React.createElement("i", null)))), err && React.createElement("div", {
+    className: "aic-err"
   }, err), React.createElement("form", {
-    className: "ai-form",
-    onSubmit: send
-  }, React.createElement("input", {
+    className: "aic-form",
+    onSubmit: e => {
+      e.preventDefault();
+      ask(text);
+    }
+  }, React.createElement("textarea", {
+    rows: 1,
     value: text,
     maxLength: 500,
     onChange: e => setText(e.target.value),
-    placeholder: "Type your question…",
+    onKeyDown: onKey,
+    placeholder: "Type your question… (Enter to send)",
     disabled: off
   }), React.createElement("button", {
-    className: "btn-inline",
-    disabled: busy || off || !text.trim()
-  }, "Ask")), React.createElement("p", {
-    className: "muted ai-note"
-  }, "AI can make mistakes — check important answers with your teacher. Don't type personal details."));
+    className: "aic-send",
+    disabled: busy || off || !text.trim(),
+    "aria-label": "Send"
+  }, "➤")), React.createElement("p", {
+    className: "aic-note"
+  }, "🔒 Chats are never saved — they're deleted when you leave this tab or after 10 idle minutes. AI can make mistakes; check with your teacher."));
 }
 function StudentHome({
   user
