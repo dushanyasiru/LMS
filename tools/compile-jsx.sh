@@ -5,7 +5,7 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STATIC="$ROOT/target/classes/static"
-TMP="${TMPDIR:-/tmp}/lms-jsx.$$"
+TMP="$ROOT/target/lms-jsx.out"
 cp "$ROOT/src/main/resources/jsx/app.jsx" "$STATIC/tmp_app.jsx"
 cat > "$STATIC/tmp_compile.html" <<'HTML'
 <!doctype html><html><body><pre id="out">PENDING</pre>
@@ -18,7 +18,7 @@ fetch('/tmp_app.jsx').then(r=>r.text()).then(src=>{
 </script></body></html>
 HTML
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"; [ -f "$EDGE" ] || EDGE="/c/Program Files/Microsoft/Edge/Application/msedge.exe"
-"$EDGE" --headless=new --disable-gpu --virtual-time-budget=40000 --dump-dom http://localhost:8080/tmp_compile.html > "$TMP.html" 2>/dev/null
+"$EDGE" --headless=new --disable-gpu --user-data-dir="$ROOT/target/edge-profile" --virtual-time-budget=40000 --dump-dom http://localhost:8080/tmp_compile.html > "$TMP.html" 2>/dev/null || true
 rm -f "$STATIC/tmp_compile.html" "$STATIC/tmp_app.jsx"
 python - "$TMP.html" "$ROOT/src/main/resources/static/js/app.js" <<'PY'
 import re, html, sys

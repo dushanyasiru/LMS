@@ -52,10 +52,13 @@ public class StudentController {
     private final ClassSessionRepository sessions;
     private final FileStorageService storage;
     private final PasswordEncoder encoder;
+    private final com.ict.lms.repo.AiUsageRepository aiUsage;
 
     public StudentController(AppUserRepository users, SubmissionRepository submissions,
                             ClassPaymentRepository payments, SessionPaymentRepository sessionPayments,
-                            ClassSessionRepository sessions, FileStorageService storage, PasswordEncoder encoder) {
+                            ClassSessionRepository sessions, FileStorageService storage, PasswordEncoder encoder,
+                            com.ict.lms.repo.AiUsageRepository aiUsage) {
+        this.aiUsage = aiUsage;
         this.users = users;
         this.submissions = submissions;
         this.payments = payments;
@@ -193,6 +196,7 @@ public class StudentController {
             }
             sessionPayments.deleteAll(sessionPayments.findByStudentId(id)); // day-wise statuses
             payments.deleteAll(payments.findByStudentId(id)); // class enrolments
+            aiUsage.deleteByUserId(id);
             users.delete(u);
         });
     }

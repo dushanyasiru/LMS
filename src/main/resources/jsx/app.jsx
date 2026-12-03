@@ -139,6 +139,10 @@
         question: (tier, exclude) => api.request("/api/game/question?tier=" + tier + "&exclude=" + exclude.join(",")),
         answer: (questionId, choice) => api.request("/api/game/answer", { method: "POST", body: JSON.stringify({ questionId, choice }) }),
       },
+      ai: {
+        status: () => api.request("/api/ai/status"),
+        ask: (messages) => api.request("/api/ai/ask", { method: "POST", body: JSON.stringify({ messages }) }),
+      },
       progress: { me: () => api.request("/api/progress/me") },
       parentSummaries: { list: (month) => api.request("/api/parent-summaries?month=" + month) },
     };
@@ -2138,11 +2142,90 @@
       );
     }
 
+    /** Animated study-buddy robot. state: "idle" (floats, blinks, waves) | "think" (looks around) | "talk" (mouth moves). */
+    function Mascot({ size = 64, state = "idle" }) {
+      return (
+        <svg className={"mascot ms-" + state} width={size} height={size * 1.08} viewBox="0 0 120 130" role="img" aria-label="Study buddy robot">
+          <defs>
+            <linearGradient id="msHead" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#818cf8" /><stop offset="1" stopColor="#4f46e5" /></linearGradient>
+          </defs>
+          <g className="ms-body">
+            <line x1="60" y1="24" x2="60" y2="12" stroke="#a5b4fc" strokeWidth="4" strokeLinecap="round" />
+            <circle className="ms-ant" cx="60" cy="9" r="6" fill="#fbbf24" />
+            <rect x="34" y="88" width="52" height="30" rx="12" fill="#4338ca" />
+            <circle cx="60" cy="103" r="6" fill="#fbbf24" opacity="0.9" />
+            <rect x="24" y="92" width="10" height="22" rx="5" fill="#6366f1" />
+            <g className="ms-arm"><rect x="86" y="92" width="10" height="22" rx="5" fill="#6366f1" /></g>
+            <circle cx="18" cy="55" r="7" fill="#a5b4fc" /><circle cx="102" cy="55" r="7" fill="#a5b4fc" />
+            <rect x="20" y="24" width="80" height="64" rx="24" fill="url(#msHead)" />
+            <rect x="30" y="35" width="60" height="40" rx="17" fill="#0f172a" />
+            <g className="ms-eyes">
+              <ellipse className="ms-eye" cx="47" cy="53" rx="6" ry="8" fill="#67e8f9" />
+              <ellipse className="ms-eye" cx="73" cy="53" rx="6" ry="8" fill="#67e8f9" />
+            </g>
+            <circle cx="38" cy="66" r="4" fill="#f9a8d4" opacity="0.55" /><circle cx="82" cy="66" r="4" fill="#f9a8d4" opacity="0.55" />
+            <ellipse className="ms-mouth" cx="60" cy="67" rx="8" ry="2.6" fill="#67e8f9" />
+          </g>
+        </svg>
+      );
+    }
+
+    /** Student: AI study helper chat (history lives only in the open page). */
+    function AiHelper() {
+      const [msgs, setMsgs] = useState([]);
+      const [text, setText] = useState("");
+      const [busy, setBusy] = useState(false);
+      const [info, setInfo] = useState(null);
+      const [err, setErr] = useState("");
+      const [talking, setTalking] = useState(false);
+      const chatRef = useRef(null);
+      useEffect(() => { api.ai.status().then(setInfo).catch(() => setInfo({ enabled: false, remaining: 0 })); }, []);
+      useEffect(() => { if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight; }, [msgs, busy]);
+
+      async function send(e) {
+        e.preventDefault();
+        const q = text.trim();
+        if (!q || busy) return;
+        const next = msgs.concat({ role: "user", content: q });
+        setMsgs(next); setText(""); setErr(""); setBusy(true);
+        try {
+          const r = await api.ai.ask(next);
+          setMsgs(next.concat({ role: "assistant", content: r.answer }));
+          setInfo(i => Object.assign({}, i, { remaining: r.remaining }));
+          setTalking(true); setTimeout(() => setTalking(false), Math.min(6000, 1500 + r.answer.length * 18));
+        } catch (ex) { setErr(ex.message); }
+        finally { setBusy(false); }
+      }
+      const off = info && !info.enabled;
+      return (
+        <div className="card ai-card">
+          <div className="kf-head">
+            <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: 10 }}><Mascot size={46} state={busy ? "think" : talking ? "talk" : "idle"} /> Ask the ICT Helper</h3>
+            <span className="muted">{info && info.enabled ? info.remaining + " questions left today" : ""}</span>
+          </div>
+          <div className="ai-chat" ref={chatRef}>
+            {msgs.length === 0 && !off && (
+              <p className="muted ai-hint"><Mascot size={96} state="idle" /><br />Hi! I'm your study buddy. Ask anything about your O/L ICT lessons, e.g. “What is the difference between RAM and ROM?” or “Explain binary to decimal”. You can ask in Sinhala too.</p>
+            )}
+            {off && <p className="muted ai-hint">The AI helper is not set up yet. Please ask your teacher.</p>}
+            {msgs.map((m, i) => <div key={i} className={"ai-msg ai-" + m.role}>{m.content}</div>)}
+            {busy && <div className="ai-msg ai-assistant ai-typing">Thinking…</div>}
+          </div>
+          {err && <div className="kf-wrong">{err}</div>}
+          <form className="ai-form" onSubmit={send}>
+            <input value={text} maxLength={500} onChange={e => setText(e.target.value)} placeholder="Type your question…" disabled={off} />
+            <button className="btn-inline" disabled={busy || off || !text.trim()}>Ask</button>
+          </form>
+          <p className="muted ai-note">AI can make mistakes — check important answers with your teacher. Don't type personal details.</p>
+        </div>
+      );
+    }
+
     function StudentHome({ user }) {
       const [tab, setTab] = useState("notes");
       const [pendingDays, setPendingDays] = useState(0);
       const [showPay, setShowPay] = useState(false);
-      const tabs = [["notes", "Notes"], ["papers", "Papers"], ["assignments", "Assignments"], ["progress", "My Progress"], ["fees", "My Fees"], ["kungfu", "Kung Fu 🥋"]];
+      const tabs = [["notes", "Notes"], ["papers", "Papers"], ["assignments", "Assignments"], ["progress", "My Progress"], ["fees", "My Fees"], ["ai", "Ask AI 🤖"], ["kungfu", "Kung Fu 🥋"]];
 
       // On login, check for pending fee days and pop a reminder.
       useEffect(() => {
@@ -2183,7 +2266,14 @@
           {tab === "assignments" && <StudentAssignments />}
           {tab === "progress" && <StudentProgress />}
           {tab === "fees" && <StudentFees />}
+          {tab === "ai" && <AiHelper />}
           {tab === "kungfu" && <KungFuGame />}
+          {tab !== "ai" && (
+            <button className="mascot-fab" onClick={() => setTab("ai")} title="Ask the ICT helper" aria-label="Ask the ICT helper">
+              <span className="mascot-bubble">Need help? Ask me! 💬</span>
+              <Mascot size={62} />
+            </button>
+          )}
         </div>
       );
     }
