@@ -46,11 +46,20 @@ public class ClassDateGenerator {
     }
 
     /** Top up every class that has auto dates switched on. Cheap when nothing is due. */
+    /** Day on which every class was last checked (per app instance). */
+    private LocalDate checkedOn;
+
+    /**
+     * Top up all classes - at most once a day per instance, so listing pages don't repeat the same queries.
+     * Creating/editing a class calls topUp(c) directly, so those changes are still picked up at once.
+     */
     public synchronized void topUpAll() {
         LocalDate today = LocalDate.now(COLOMBO);
+        if (today.equals(checkedOn)) return;
         for (TuitionClass c : classes.findAll()) {
             topUp(c, today);
         }
+        checkedOn = today;
     }
 
     public synchronized void topUp(TuitionClass c) {

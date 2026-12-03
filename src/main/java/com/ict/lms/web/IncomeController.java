@@ -14,8 +14,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ict.lms.model.ClassStatus;
-import com.ict.lms.model.PaymentStatus;
-import com.ict.lms.model.SessionPayment;
 import com.ict.lms.model.TuitionClass;
 import com.ict.lms.repo.ClassPaymentRepository;
 import com.ict.lms.repo.SessionPaymentRepository;
@@ -55,24 +53,27 @@ public class IncomeController {
     @GetMapping("/monthly")
     public IncomeReportDto monthly() {
         Map<YearMonth, Double> byMonth = new TreeMap<>(Comparator.reverseOrder());
-        long uncounted = 0;
         double grand = 0;
-        for (SessionPayment sp : sessionPayments.findAll()) {
-            if (sp.getStatus() != PaymentStatus.PAID) continue;
-            if (sp.getPaidOn() == null || sp.getAmount() == null) {
-                uncounted++;
-                continue;
-            }
-            byMonth.merge(YearMonth.from(sp.getPaidOn()), sp.getAmount(), Double::sum);
-            grand += sp.getAmount();
+        // One grouped query (per received date) instead of loading every payment row.
+        for (Object[] row : sessionPayments.receivedByDate()) {
+            double amount = ((Number) row[1]).doubleValue();
+            byMonth.merge(YearMonth.from((LocalDate) row[0]), amount, Double::sum);
+            grand += amount;
         }
+        long uncounted = sessionPayments.countUncountedPaid();
+
+        // Classes and paying-student counts are read once and reused for all projected months.
+        List<TuitionClass> active = classes.findAllByOrderByCreatedAtDesc().stream()
+                .filter(c -> c.getStatus() == ClassStatus.ACTIVE && c.getMonthlyFee() != null).toList();
+        Map<Long, Long> paying = new java.util.HashMap<>();
+        for (Object[] row : classPayments.payingCountByClass()) paying.put((Long) row[0], ((Number) row[1]).longValue());
 
         YearMonth current = YearMonth.from(LocalDate.now(COLOMBO));
         Map<YearMonth, Double> expectedByMonth = new java.util.HashMap<>();
         for (int i = 0; i < PROJECTION_MONTHS; i++) {
             YearMonth ym = current.plusMonths(i);
             byMonth.putIfAbsent(ym, 0.0);
-            expectedByMonth.put(ym, expectedForMonth(ym));
+            expectedByMonth.put(ym, expectedForMonth(active, paying, ym));
         }
 
         List<MonthIncomeDto> months = byMonth.entrySet().stream()
@@ -81,16 +82,12 @@ public class IncomeController {
         return new IncomeReportDto(months, grand, uncounted);
     }
 
-    private double expectedForMonth(YearMonth month) {
+    private static double expectedForMonth(List<TuitionClass> active, Map<Long, Long> paying, YearMonth month) {
         double total = 0;
-        for (TuitionClass c : classes.findAllByOrderByCreatedAtDesc()) {
-            if (c.getStatus() != ClassStatus.ACTIVE || c.getMonthlyFee() == null) continue;
+        for (TuitionClass c : active) {
             long sessionsInMonth = ClassDateGenerator.occurrencesInMonth(c.getDayOfWeek(), month);
             if (sessionsInMonth == 0) continue;
-            long enrolled = classPayments.findByTuitionClassId(c.getId()).stream()
-                    .filter(p -> p.getStatus() != PaymentStatus.WAIVED)
-                    .count();
-            total += c.getMonthlyFee() * sessionsInMonth * enrolled;
+            total += c.getMonthlyFee() * sessionsInMonth * paying.getOrDefault(c.getId(), 0L);
         }
         return total;
     }

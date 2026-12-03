@@ -121,37 +121,29 @@ public class StudentController {
      * A day with no recorded status counts as PENDING (same rule as the per-student view).
      */
     @GetMapping("/dues-total")
-    @Transactional(readOnly = true) // session/student (now LAZY) are dereferenced via
-    // sp.getSession().getTuitionClass() below, after the repository call would otherwise
-    // have already returned (and closed its own short transaction).
     public Map<String, Object> duesTotal() {
-        // "classId_studentId" -> set of sessionIds that have a non-PENDING status recorded
-        Map<String, Set<Long>> settled = new java.util.HashMap<>();
-        sessionPayments.findAll().forEach(sp -> {
-            if (sp.getStatus() != PaymentStatus.PENDING) {
-                String key = sp.getSession().getTuitionClass().getId() + "_" + sp.getStudent().getId();
-                settled.computeIfAbsent(key, k -> new HashSet<>()).add(sp.getSession().getId());
-            }
-        });
         java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Colombo"));
         // Only days that have already happened can be owed (auto-added future dates are not due yet).
-        Map<Long, List<Long>> sessionIdsByClass = sessions.findAll().stream()
-                .filter(s -> !s.getSessionDate().isAfter(today))
-                .collect(Collectors.groupingBy(s -> s.getTuitionClass().getId(),
-                        Collectors.mapping(s -> s.getId(), Collectors.toList())));
+        // Everything is counted with grouped queries, so no payment/session rows are loaded.
+        Map<Long, Long> heldByClass = new java.util.HashMap<>();
+        for (Object[] r : sessions.heldCountByClass(today)) heldByClass.put((Long) r[0], ((Number) r[1]).longValue());
+        // "classId_studentId" -> held days that already have a non-PENDING status
+        Map<String, Long> settled = new java.util.HashMap<>();
+        for (Object[] r : sessionPayments.settledDueCounts(today)) {
+            settled.put(r[0] + "_" + r[1], ((Number) r[2]).longValue());
+        }
 
         double total = 0;
         long days = 0;
         Set<Long> owing = new HashSet<>();
-        for (var e : payments.findAll()) {
-            Long classId = e.getTuitionClass().getId();
-            Long studentId = e.getStudent().getId();
-            Set<Long> done = settled.getOrDefault(classId + "_" + studentId, Set.of());
-            long pending = sessionIdsByClass.getOrDefault(classId, List.of()).stream()
-                    .filter(id -> !done.contains(id)).count();
+        for (Object[] e : payments.enrolmentFees()) {
+            Long classId = (Long) e[0];
+            Long studentId = (Long) e[1];
+            double fee = e[2] == null ? 0 : ((Number) e[2]).doubleValue();
+            long pending = heldByClass.getOrDefault(classId, 0L) - settled.getOrDefault(classId + "_" + studentId, 0L);
             if (pending > 0) {
                 days += pending;
-                total += pending * (e.getTuitionClass().getMonthlyFee() == null ? 0 : e.getTuitionClass().getMonthlyFee());
+                total += pending * fee;
                 owing.add(studentId);
             }
         }
@@ -165,15 +157,22 @@ public class StudentController {
      */
     @GetMapping("/{id}/fees")
     public List<MyClassFeesDto> studentFees(@PathVariable Long id) {
-        return payments.findByStudentId(id).stream()
+        // 3 queries in total (enrolments+classes, recorded statuses, class days) instead of 3 per class.
+        List<com.ict.lms.model.ClassPayment> enrolments = payments.findByStudentIdFetchClass(id);
+        if (enrolments.isEmpty()) return List.of();
+        Map<Long, Map<Long, String>> statusByClass = new java.util.HashMap<>();   // classId -> sessionId -> status
+        for (Object[] r : sessionPayments.statusesForStudent(id)) {
+            statusByClass.computeIfAbsent((Long) r[0], k -> new java.util.HashMap<>())
+                    .put((Long) r[1], ((PaymentStatus) r[2]).name());
+        }
+        Map<Long, List<com.ict.lms.model.ClassSession>> daysByClass = sessions
+                .findByTuitionClassIdInOrderBySessionDateAsc(enrolments.stream().map(e -> e.getTuitionClass().getId()).toList())
+                .stream().collect(Collectors.groupingBy(s -> s.getTuitionClass().getId()));
+        return enrolments.stream()
                 .map(e -> {
                     TuitionClass c = e.getTuitionClass();
-                    Map<Long, String> byDay = sessionPayments
-                            .findBySession_TuitionClass_IdAndStudentId(c.getId(), id).stream()
-                            .collect(Collectors.toMap(sp -> sp.getSession().getId(),
-                                                      sp -> sp.getStatus().name()));
-                    List<MyFeeDayDto> days = sessions
-                            .findByTuitionClassIdOrderBySessionDateAsc(c.getId()).stream()
+                    Map<Long, String> byDay = statusByClass.getOrDefault(c.getId(), Map.of());
+                    List<MyFeeDayDto> days = daysByClass.getOrDefault(c.getId(), List.of()).stream()
                             .map(s -> new MyFeeDayDto(s.getSessionDate(),
                                     byDay.getOrDefault(s.getId(), PaymentStatus.PENDING.name())))
                             .toList();
