@@ -115,6 +115,7 @@
         remove: (id) => api.request("/api/registrations/" + id, { method: "DELETE" }),
         approve: (id) => api.request("/api/registrations/" + id + "/approve", { method: "POST" }),
         enroll: (id, classId) => api.request("/api/registrations/" + id + "/enroll", { method: "POST", body: JSON.stringify({ classId }) }),
+        resetPassword: (id) => api.request("/api/registrations/" + id + "/reset-password", { method: "POST" }),
       },
       teachers: {
         list: () => api.request("/api/teachers"),
@@ -728,10 +729,20 @@
       const [copied, setCopied] = useState(null);
       useEffect(() => { api.classes.list().then(setClassList).catch(() => {}); }, []);
 
-      const loginText = (r) => "Stack ICT Academy – LMS login\nURL: " + location.origin +
-        "\nEmail: " + r.email + "\nPassword: " + r.defaultPassword;
-      async function copyLogin(r) {
-        const text = loginText(r);
+      const [resetPw, setResetPw] = useState({});   // registrationId -> password we just set for an existing account
+      const pwOf = (r) => r.defaultPassword || resetPw[r.id];
+      async function makeMessage(r) {
+        if (!confirm("This account already exists. Set its password to the default (" + r.fullName.split(" ")[0] + "…@22 style) so you can send it on WhatsApp?\nThe student's current password will stop working.")) return;
+        try {
+          const res = await api.registrations.resetPassword(r.id);
+          setResetPw(p => ({ ...p, [r.id]: res.password }));
+          await copyText(r, loginText(r, res.password));   // copied straight away
+        } catch (e) { alert(e.message); }
+      }
+      const loginText = (r, pw) => "Stack ICT Academy – LMS login\nURL: " + location.origin +
+        "\nEmail: " + r.email + "\nPassword: " + (pw || pwOf(r) || "your existing password");
+      const copyLogin = (r) => copyText(r, loginText(r));
+      async function copyText(r, text) {
         try { await navigator.clipboard.writeText(text); }
         catch (e) {
           const ta = document.createElement("textarea");
@@ -808,10 +819,14 @@
                       <td>
                         <div className="login-box">
                           <div>{r.email}</div>
-                          {r.defaultPassword
-                            ? <div className="muted">Password: <b>{r.defaultPassword}</b></div>
+                          {pwOf(r)
+                            ? <div className="muted">Password: <b>{pwOf(r)}</b></div>
                             : <div className="muted">{r.hasLogin ? "Email already has an account" : "No login created"}</div>}
-                          {r.defaultPassword && <div className="login-actions">
+                          {!pwOf(r) && r.hasLogin && <div className="login-actions">
+                            <button className="link-btn" onClick={() => copyLogin(r)}>{copied === r.id ? "Copied ✓" : "Copy message"}</button>
+                            <button className="link-btn" onClick={() => makeMessage(r)}>Reset password &amp; copy</button>
+                            <a className="wa-chip" href={waChat(r.mobile) + "?text=" + encodeURIComponent(loginText(r))} target="_blank" rel="noopener noreferrer">Send</a></div>}
+                          {pwOf(r) && <div className="login-actions">
                             <button className="link-btn" onClick={() => copyLogin(r)}>{copied === r.id ? "Copied ✓" : "Copy for WhatsApp"}</button>
                             <a className="wa-chip" href={waChat(r.mobile) + "?text=" + encodeURIComponent(loginText(r))} target="_blank" rel="noopener noreferrer">Send</a>
                           </div>}

@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -43,10 +44,12 @@ public class RegistrationController {
     private final TuitionClassRepository classes;
     private final ClassPaymentRepository payments;
     private final SubmissionRepository submissions;
+    private final PasswordEncoder encoder;
 
     public RegistrationController(RegistrationRepository registrations, AppUserRepository users,
                                   TuitionClassRepository classes, ClassPaymentRepository payments,
-                                  SubmissionRepository submissions) {
+                                  SubmissionRepository submissions, PasswordEncoder encoder) {
+        this.encoder = encoder;
         this.registrations = registrations;
         this.users = users;
         this.classes = classes;
@@ -84,6 +87,18 @@ public class RegistrationController {
             registrations.save(r);
         }
         return toDto(r);
+    }
+
+    /** For an existing account (no default password known): set the default password so it can be sent on WhatsApp. */
+    @PostMapping("/{id}/reset-password")
+    public Map<String, String> resetPassword(@PathVariable Long id) {
+        Registration r = find(id);
+        AppUser u = account(r).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.BAD_REQUEST, "No login exists for this registration"));
+        String pw = DefaultPassword.from(r.getEmail(), r.getFullName());
+        u.setPasswordHash(encoder.encode(pw));
+        users.save(u);
+        return Map.of("password", pw);
     }
 
     /** Body: {"classId": 3}. The student must be approved first. */
