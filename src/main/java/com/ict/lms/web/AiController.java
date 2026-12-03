@@ -28,6 +28,11 @@ public class AiController {
 
     private static final int MAX_CHARS = 500;
     private static final int MAX_HISTORY = 6;
+    /** Syllabus units a student can be quizzed on (server-side allow-list). */
+    private static final List<String> UNITS = List.of("Concepts of ICT", "Computer hardware",
+            "Number systems and data representation", "Operating systems", "Word processing", "Spreadsheets",
+            "Presentations", "Internet and email", "Networks", "Databases", "Algorithms and programming",
+            "Web design", "Multimedia", "Information security", "ICT and society");
 
     private final AiTutorService tutor;
     private final AiUsageRepository usage;
@@ -48,7 +53,7 @@ public class AiController {
 
     @GetMapping("/status")
     public Map<String, Object> status(@AuthenticationPrincipal AuthUser user) {
-        return Map.of("enabled", tutor.enabled(), "remaining", remaining(user.id()), "limit", dailyLimit);
+        return Map.of("enabled", tutor.enabled(), "remaining", remaining(user.id()), "limit", dailyLimit, "units", UNITS);
     }
 
     /** Body: {"messages":[{"role":"user","content":"..."}]} - the last message must be from the user. */
@@ -79,5 +84,23 @@ public class AiController {
         u.setCount(u.getCount() + 1);   // only successful answers are counted
         usage.save(u);
         return Map.of("answer", answer, "remaining", Math.max(0, dailyLimit - u.getCount()));
+    }
+
+    /** Body: {"unit":"Databases"}. One quiz (5 questions) costs one use of the daily limit. */
+    @PostMapping("/quiz")
+    public synchronized Map<String, Object> quiz(@AuthenticationPrincipal AuthUser user,
+                                                 @RequestBody Map<String, String> body) {
+        String unit = body.get("unit");
+        if (unit == null || !UNITS.contains(unit)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pick a unit from the list.");
+        if (!tutor.enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The AI helper is not set up yet.");
+        AiUsage u = usage.findByUserIdAndDay(user.id(), today()).orElseGet(() -> new AiUsage(user.id(), today()));
+        if (u.getCount() >= dailyLimit) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "You have used all " + dailyLimit + " AI questions for today. Come back tomorrow!");
+        }
+        List<Map<String, Object>> questions = tutor.quiz(unit);
+        u.setCount(u.getCount() + 1);
+        usage.save(u);
+        return Map.of("questions", questions, "remaining", Math.max(0, dailyLimit - u.getCount()));
     }
 }

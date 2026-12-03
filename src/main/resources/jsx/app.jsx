@@ -142,6 +142,7 @@
       ai: {
         status: () => api.request("/api/ai/status"),
         ask: (messages) => api.request("/api/ai/ask", { method: "POST", body: JSON.stringify({ messages }) }),
+        quiz: (unit) => api.request("/api/ai/quiz", { method: "POST", body: JSON.stringify({ unit }) }),
       },
       progress: { me: () => api.request("/api/progress/me") },
       parentSummaries: { list: (month) => api.request("/api/parent-summaries?month=" + month) },
@@ -2170,6 +2171,108 @@
       );
     }
 
+    /** "Quiz me": the AI writes 5 MCQs for a syllabus unit; played in the browser, nothing is saved. */
+    function AiQuiz({ info, setInfo, setBot }) {
+      const [unit, setUnit] = useState("");
+      const [qs, setQs] = useState(null);
+      const [idx, setIdx] = useState(0);
+      const [picked, setPicked] = useState(null);
+      const [wrong, setWrong] = useState([]);
+      const [busy, setBusy] = useState(false);
+      const [err, setErr] = useState("");
+      const units = (info && info.units) || [];
+      const done = qs && idx >= qs.length;
+      useEffect(() => { setBot(busy ? "think" : done && wrong.length <= 1 ? "talk" : "idle"); }, [busy, done]);
+      async function start(u) {
+        const topic = u || unit;
+        if (!topic || busy) return;
+        setBusy(true); setErr("");
+        try {
+          const r = await api.ai.quiz(topic);
+          setUnit(topic); setQs(r.questions); setIdx(0); setPicked(null); setWrong([]);
+          setInfo(i => Object.assign({}, i, { remaining: r.remaining }));
+        } catch (ex) { setErr(ex.message); }
+        finally { setBusy(false); }
+      }
+      function choose(i) {
+        if (picked !== null) return;
+        setPicked(i);
+        if (i !== qs[idx].answer) setWrong(w => w.concat({ q: qs[idx], mine: i }));
+      }
+      function next() { setPicked(null); setIdx(idx + 1); }
+      function reset() { setQs(null); setErr(""); }
+      const noLeft = info && info.enabled && info.remaining <= 0;
+
+      if (!qs) return (
+        <div className="aic-body">
+          <div className="aic-welcome">
+            <h3>📝 Quiz me</h3>
+            <p>Pick a unit and I'll make a 5-question quiz. Each quiz uses 1 of your daily AI questions.</p>
+            <div className="aiq-pick">
+              <select value={unit} onChange={e => setUnit(e.target.value)} disabled={busy}>
+                <option value="">Choose a unit…</option>
+                {units.map(u => <option key={u} value={u}>{u}</option>)}
+              </select>
+              <button className="btn-inline" disabled={!unit || busy || noLeft} onClick={() => start()}>{busy ? "Making your quiz…" : "Start quiz"}</button>
+            </div>
+            {noLeft && <div className="aic-err">You have used all your AI questions for today.</div>}
+            {err && <div className="aic-err">{err}</div>}
+          </div>
+        </div>
+      );
+
+      if (done) {
+        const score = qs.length - wrong.length;
+        const msg = score === qs.length ? "Perfect! 🏆" : score >= 3 ? "Great job! 🎉" : "Keep practising 💪";
+        return (
+          <div className="aic-body">
+            <div className="aiq-result">
+              <div className={"aiq-ring" + (score >= 3 ? " good" : "")}><b>{score}</b>/{qs.length}</div>
+              <h3>{msg}</h3>
+              <p className="aiq-unit">{unit}</p>
+              {wrong.length > 0 && <div className="aiq-review">
+                <h4>Review your mistakes</h4>
+                {wrong.map((w, i) => (
+                  <div key={i} className="aiq-card">
+                    <p className="aiq-q">{w.q.question}</p>
+                    <p className="aiq-bad">✗ Your answer: {w.q.options[w.mine]}</p>
+                    <p className="aiq-ok">✓ Correct: {w.q.options[w.q.answer]}</p>
+                    <p className="aiq-exp">{w.q.explanation}</p>
+                  </div>
+                ))}
+              </div>}
+              {err && <div className="aic-err">{err}</div>}
+              <div className="aiq-actions">
+                <button className="btn-inline" disabled={busy || noLeft} onClick={() => start(unit)}>{busy ? "Making…" : "Another quiz on this unit"}</button>
+                <button className="btn-inline aiq-sec" onClick={reset}>Pick another unit</button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      const q = qs[idx];
+      return (
+        <div className="aic-body">
+          <div className="aiq-top"><span>{unit}</span><span>Question {idx + 1} of {qs.length}</span></div>
+          <div className="aiq-bar"><i style={{ width: ((idx + (picked !== null ? 1 : 0)) / qs.length * 100) + "%" }} /></div>
+          <p className="aiq-qtext">{q.question}</p>
+          <div className="aiq-opts">
+            {q.options.map((o, i) => {
+              const cls = picked === null ? "" : i === q.answer ? " ok" : i === picked ? " bad" : " dim";
+              return <button key={i} className={"aiq-opt" + cls} disabled={picked !== null} onClick={() => choose(i)}><b>{"ABCD"[i]}</b><span>{o}</span></button>;
+            })}
+          </div>
+          {picked !== null && (
+            <div className={"aiq-fb " + (picked === q.answer ? "ok" : "bad")}>
+              <b>{picked === q.answer ? "Correct! ✅" : "Not quite ❌"}</b> {q.explanation}
+              <button className="btn-inline" onClick={next}>{idx + 1 < qs.length ? "Next ➜" : "See results"}</button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
     /** Student: AI study helper chat. Nothing is saved: the chat exists only in this open tab,
      *  is wiped when you leave the tab / log out / press New chat, and auto-clears after 10 idle minutes. */
     function AiHelper() {
@@ -2245,11 +2348,31 @@
       );
     }
 
+    /** Student tab: "Quiz me" (separate from the chat). */
+    function QuizPage() {
+      const [info, setInfo] = useState(null);
+      const [bot, setBot] = useState("idle");
+      useEffect(() => { api.ai.status().then(setInfo).catch(() => setInfo({ enabled: false, remaining: 0 })); }, []);
+      const off = info && !info.enabled;
+      return (
+        <div className="aic">
+          <div className="aic-head">
+            <Mascot size={44} state={bot} />
+            <div className="aic-title"><b>Quiz me</b><span><i className={"aic-dot" + (off ? " off" : "")} />{off ? "Not set up" : "5 questions · pick a unit"}</span></div>
+            {info && info.enabled && <span className="aic-left" title="Questions left today">{info.remaining} left today</span>}
+          </div>
+          {off ? <div className="aic-body"><div className="aic-welcome"><p>The AI helper is not set up yet. Please ask your teacher.</p></div></div>
+               : <AiQuiz info={info} setInfo={setInfo} setBot={setBot} />}
+          <p className="aic-note">🔒 Quizzes are never saved. Each quiz uses 1 of your daily AI questions. AI can make mistakes; check with your teacher.</p>
+        </div>
+      );
+    }
+
     function StudentHome({ user }) {
       const [tab, setTab] = useState("notes");
       const [pendingDays, setPendingDays] = useState(0);
       const [showPay, setShowPay] = useState(false);
-      const tabs = [["notes", "Notes"], ["papers", "Papers"], ["assignments", "Assignments"], ["progress", "My Progress"], ["fees", "My Fees"], ["ai", "Ask AI 🤖"], ["kungfu", "Kung Fu 🥋"]];
+      const tabs = [["notes", "Notes"], ["papers", "Papers"], ["assignments", "Assignments"], ["progress", "My Progress"], ["fees", "My Fees"], ["ai", "Ask AI 🤖"], ["quiz", "Quiz me 📝"], ["kungfu", "Kung Fu 🥋"]];
 
       // On login, check for pending fee days and pop a reminder.
       useEffect(() => {
@@ -2291,6 +2414,7 @@
           {tab === "progress" && <StudentProgress />}
           {tab === "fees" && <StudentFees />}
           {tab === "ai" && <AiHelper />}
+          {tab === "quiz" && <QuizPage />}
           {tab === "kungfu" && <KungFuGame />}
           {tab !== "ai" && (
             <button className="mascot-fab" onClick={() => setTab("ai")} title="Ask the ICT helper" aria-label="Ask the ICT helper">

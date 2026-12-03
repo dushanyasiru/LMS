@@ -261,6 +261,12 @@ const api = {
       body: JSON.stringify({
         messages
       })
+    }),
+    quiz: unit => api.request("/api/ai/quiz", {
+      method: "POST",
+      body: JSON.stringify({
+        unit
+      })
     })
   },
   progress: {
@@ -3507,6 +3513,152 @@ function Mascot({
     fill: "#67e8f9"
   })));
 }
+function AiQuiz({
+  info,
+  setInfo,
+  setBot
+}) {
+  const [unit, setUnit] = useState("");
+  const [qs, setQs] = useState(null);
+  const [idx, setIdx] = useState(0);
+  const [picked, setPicked] = useState(null);
+  const [wrong, setWrong] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const units = info && info.units || [];
+  const done = qs && idx >= qs.length;
+  useEffect(() => {
+    setBot(busy ? "think" : done && wrong.length <= 1 ? "talk" : "idle");
+  }, [busy, done]);
+  async function start(u) {
+    const topic = u || unit;
+    if (!topic || busy) return;
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await api.ai.quiz(topic);
+      setUnit(topic);
+      setQs(r.questions);
+      setIdx(0);
+      setPicked(null);
+      setWrong([]);
+      setInfo(i => Object.assign({}, i, {
+        remaining: r.remaining
+      }));
+    } catch (ex) {
+      setErr(ex.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function choose(i) {
+    if (picked !== null) return;
+    setPicked(i);
+    if (i !== qs[idx].answer) setWrong(w => w.concat({
+      q: qs[idx],
+      mine: i
+    }));
+  }
+  function next() {
+    setPicked(null);
+    setIdx(idx + 1);
+  }
+  function reset() {
+    setQs(null);
+    setErr("");
+  }
+  const noLeft = info && info.enabled && info.remaining <= 0;
+  if (!qs) return React.createElement("div", {
+    className: "aic-body"
+  }, React.createElement("div", {
+    className: "aic-welcome"
+  }, React.createElement("h3", null, "📝 Quiz me"), React.createElement("p", null, "Pick a unit and I'll make a 5-question quiz. Each quiz uses 1 of your daily AI questions."), React.createElement("div", {
+    className: "aiq-pick"
+  }, React.createElement("select", {
+    value: unit,
+    onChange: e => setUnit(e.target.value),
+    disabled: busy
+  }, React.createElement("option", {
+    value: ""
+  }, "Choose a unit…"), units.map(u => React.createElement("option", {
+    key: u,
+    value: u
+  }, u))), React.createElement("button", {
+    className: "btn-inline",
+    disabled: !unit || busy || noLeft,
+    onClick: () => start()
+  }, busy ? "Making your quiz…" : "Start quiz")), noLeft && React.createElement("div", {
+    className: "aic-err"
+  }, "You have used all your AI questions for today."), err && React.createElement("div", {
+    className: "aic-err"
+  }, err)));
+  if (done) {
+    const score = qs.length - wrong.length;
+    const msg = score === qs.length ? "Perfect! 🏆" : score >= 3 ? "Great job! 🎉" : "Keep practising 💪";
+    return React.createElement("div", {
+      className: "aic-body"
+    }, React.createElement("div", {
+      className: "aiq-result"
+    }, React.createElement("div", {
+      className: "aiq-ring" + (score >= 3 ? " good" : "")
+    }, React.createElement("b", null, score), "/", qs.length), React.createElement("h3", null, msg), React.createElement("p", {
+      className: "aiq-unit"
+    }, unit), wrong.length > 0 && React.createElement("div", {
+      className: "aiq-review"
+    }, React.createElement("h4", null, "Review your mistakes"), wrong.map((w, i) => React.createElement("div", {
+      key: i,
+      className: "aiq-card"
+    }, React.createElement("p", {
+      className: "aiq-q"
+    }, w.q.question), React.createElement("p", {
+      className: "aiq-bad"
+    }, "✗ Your answer: ", w.q.options[w.mine]), React.createElement("p", {
+      className: "aiq-ok"
+    }, "✓ Correct: ", w.q.options[w.q.answer]), React.createElement("p", {
+      className: "aiq-exp"
+    }, w.q.explanation)))), err && React.createElement("div", {
+      className: "aic-err"
+    }, err), React.createElement("div", {
+      className: "aiq-actions"
+    }, React.createElement("button", {
+      className: "btn-inline",
+      disabled: busy || noLeft,
+      onClick: () => start(unit)
+    }, busy ? "Making…" : "Another quiz on this unit"), React.createElement("button", {
+      className: "btn-inline aiq-sec",
+      onClick: reset
+    }, "Pick another unit"))));
+  }
+  const q = qs[idx];
+  return React.createElement("div", {
+    className: "aic-body"
+  }, React.createElement("div", {
+    className: "aiq-top"
+  }, React.createElement("span", null, unit), React.createElement("span", null, "Question ", idx + 1, " of ", qs.length)), React.createElement("div", {
+    className: "aiq-bar"
+  }, React.createElement("i", {
+    style: {
+      width: (idx + (picked !== null ? 1 : 0)) / qs.length * 100 + "%"
+    }
+  })), React.createElement("p", {
+    className: "aiq-qtext"
+  }, q.question), React.createElement("div", {
+    className: "aiq-opts"
+  }, q.options.map((o, i) => {
+    const cls = picked === null ? "" : i === q.answer ? " ok" : i === picked ? " bad" : " dim";
+    return React.createElement("button", {
+      key: i,
+      className: "aiq-opt" + cls,
+      disabled: picked !== null,
+      onClick: () => choose(i)
+    }, React.createElement("b", null, "ABCD"[i]), React.createElement("span", null, o));
+  })), picked !== null && React.createElement("div", {
+    className: "aiq-fb " + (picked === q.answer ? "ok" : "bad")
+  }, React.createElement("b", null, picked === q.answer ? "Correct! ✅" : "Not quite ❌"), " ", q.explanation, React.createElement("button", {
+    className: "btn-inline",
+    onClick: next
+  }, idx + 1 < qs.length ? "Next ➜" : "See results")));
+}
 function AiHelper() {
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState("");
@@ -3650,13 +3802,49 @@ function AiHelper() {
     className: "aic-note"
   }, "🔒 Chats are never saved — they're deleted when you leave this tab or after 10 idle minutes. AI can make mistakes; check with your teacher."));
 }
+function QuizPage() {
+  const [info, setInfo] = useState(null);
+  const [bot, setBot] = useState("idle");
+  useEffect(() => {
+    api.ai.status().then(setInfo).catch(() => setInfo({
+      enabled: false,
+      remaining: 0
+    }));
+  }, []);
+  const off = info && !info.enabled;
+  return React.createElement("div", {
+    className: "aic"
+  }, React.createElement("div", {
+    className: "aic-head"
+  }, React.createElement(Mascot, {
+    size: 44,
+    state: bot
+  }), React.createElement("div", {
+    className: "aic-title"
+  }, React.createElement("b", null, "Quiz me"), React.createElement("span", null, React.createElement("i", {
+    className: "aic-dot" + (off ? " off" : "")
+  }), off ? "Not set up" : "5 questions · pick a unit")), info && info.enabled && React.createElement("span", {
+    className: "aic-left",
+    title: "Questions left today"
+  }, info.remaining, " left today")), off ? React.createElement("div", {
+    className: "aic-body"
+  }, React.createElement("div", {
+    className: "aic-welcome"
+  }, React.createElement("p", null, "The AI helper is not set up yet. Please ask your teacher."))) : React.createElement(AiQuiz, {
+    info: info,
+    setInfo: setInfo,
+    setBot: setBot
+  }), React.createElement("p", {
+    className: "aic-note"
+  }, "🔒 Quizzes are never saved. Each quiz uses 1 of your daily AI questions. AI can make mistakes; check with your teacher."));
+}
 function StudentHome({
   user
 }) {
   const [tab, setTab] = useState("notes");
   const [pendingDays, setPendingDays] = useState(0);
   const [showPay, setShowPay] = useState(false);
-  const tabs = [["notes", "Notes"], ["papers", "Papers"], ["assignments", "Assignments"], ["progress", "My Progress"], ["fees", "My Fees"], ["ai", "Ask AI 🤖"], ["kungfu", "Kung Fu 🥋"]];
+  const tabs = [["notes", "Notes"], ["papers", "Papers"], ["assignments", "Assignments"], ["progress", "My Progress"], ["fees", "My Fees"], ["ai", "Ask AI 🤖"], ["quiz", "Quiz me 📝"], ["kungfu", "Kung Fu 🥋"]];
   useEffect(() => {
     (async () => {
       try {
@@ -3703,7 +3891,7 @@ function StudentHome({
     key: k,
     className: "tab" + (tab === k ? " active" : ""),
     onClick: () => setTab(k)
-  }, l))), tab === "notes" && React.createElement(StudentNotes, null), tab === "papers" && React.createElement(StudentPapers, null), tab === "assignments" && React.createElement(StudentAssignments, null), tab === "progress" && React.createElement(StudentProgress, null), tab === "fees" && React.createElement(StudentFees, null), tab === "ai" && React.createElement(AiHelper, null), tab === "kungfu" && React.createElement(KungFuGame, null), tab !== "ai" && React.createElement("button", {
+  }, l))), tab === "notes" && React.createElement(StudentNotes, null), tab === "papers" && React.createElement(StudentPapers, null), tab === "assignments" && React.createElement(StudentAssignments, null), tab === "progress" && React.createElement(StudentProgress, null), tab === "fees" && React.createElement(StudentFees, null), tab === "ai" && React.createElement(AiHelper, null), tab === "quiz" && React.createElement(QuizPage, null), tab === "kungfu" && React.createElement(KungFuGame, null), tab !== "ai" && React.createElement("button", {
     className: "mascot-fab",
     onClick: () => setTab("ai"),
     title: "Ask the ICT helper",
